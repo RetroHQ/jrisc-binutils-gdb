@@ -691,6 +691,11 @@ ft32-*-elf)
 	gdb_target_obs="ft32-tdep.o"
 	;;
 
+jrisc-*-*)
+	# Target: Atari Jaguar TOM (GPU) / JERRY (DSP)
+	gdb_target_obs="jrisc-tdep.o"
+	;;
+
 v850*-*-elf | v850*-*-rtems*)
 	# Target: NEC V850 processor
 	gdb_target_obs="v850-tdep.o"
@@ -790,6 +795,7 @@ frv-*-*)		gdb_sim=frv ;;
 ft32-*-*)		gdb_sim=ft32 ;;
 h8300*-*-*)		gdb_sim=h8300 ;;
 iq2000-*-*)		gdb_sim=iq2000 ;;
+jrisc-*-*)		gdb_sim=jrisc ;;
 lm32-*-*)		gdb_sim=lm32 ;;
 m32c-*-*)		gdb_sim=m32c ;;
 m32r-*-*)		gdb_sim=m32r ;;

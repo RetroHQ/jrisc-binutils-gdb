@@ -101,6 +101,8 @@ OUTPUTS = $(patsubst %,$(outdir)/%.dat,$(WHICH))
 # to make on the command line.
 XMLTOC = \
 	alpha.xml \
+	jrisc-dsp.xml \
+	jrisc-gpu.xml \
 	microblaze.xml \
 	microblaze-linux.xml \
 	microblaze-with-stack-protect.xml \

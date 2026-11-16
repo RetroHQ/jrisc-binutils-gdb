@@ -52,6 +52,7 @@
 #define ARCH_fr30
 #define ARCH_frv
 #define ARCH_ft32
+#define ARCH_jrisc
 #define ARCH_h8300
 #define ARCH_hppa
 #define ARCH_i386
@@ -188,6 +189,11 @@ disassembler (enum bfd_architecture a,
     case bfd_arch_dlx:
       /* As far as I know we only handle big-endian DLX objects.  */
       disassemble = print_insn_dlx;
+      break;
+#endif
+#ifdef ARCH_jrisc
+    case bfd_arch_jrisc:
+      disassemble = print_insn_jrisc;
       break;
 #endif
 #ifdef ARCH_h8300

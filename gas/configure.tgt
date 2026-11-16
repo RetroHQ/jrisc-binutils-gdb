@@ -200,6 +200,7 @@ case ${generic_target} in
   frv-*-*)				fmt=elf ;;
 
   ft32-*-*)				fmt=elf ;;
+  jrisc-*-*)				fmt=elf ;;
 
   hppa-*-linux*)
     case ${cpu} in

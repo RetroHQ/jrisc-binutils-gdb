@@ -1306,6 +1306,7 @@ case $cpu-$vendor in
 			| fr30 \
 			| frv \
 			| ft32 \
+			| jrisc \
 			| fx80 \
 			| h8300 \
 			| h8500 \

@@ -847,6 +847,7 @@ ALL_TARGET_OBS = \
 	i386-windows-tdep.o \
 	i387-tdep.o \
 	iq2000-tdep.o \
+	jrisc-tdep.o \
 	linux-record.o \
 	linux-tdep.o \
 	lm32-tdep.o \
@@ -1505,6 +1506,7 @@ HFILES_NO_SRCDIR = \
 	inline-frame.h \
 	interps.h \
 	jit.h \
+	jrisc-tdep.h \
 	language.h \
 	linespec.h \
 	linux-fork.h \
@@ -1878,6 +1880,7 @@ ALLDEPFILES = \
 	ia64-tdep.c \
 	ia64-vms-tdep.c \
 	inf-ptrace.c \
+	jrisc-tdep.c \
 	linux-fork.c \
 	linux-record.c \
 	linux-tdep.c \

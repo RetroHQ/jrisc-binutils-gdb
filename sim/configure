@@ -805,6 +805,11 @@ SIM_ENABLE_ARCH_ft32_TRUE
 CC_FOR_TARGET_FT32
 LD_FOR_TARGET_FT32
 AS_FOR_TARGET_FT32
+SIM_ENABLE_ARCH_jrisc_FALSE
+SIM_ENABLE_ARCH_jrisc_TRUE
+CC_FOR_TARGET_JRISC
+LD_FOR_TARGET_JRISC
+AS_FOR_TARGET_JRISC
 SIM_ENABLE_ARCH_frv_FALSE
 SIM_ENABLE_ARCH_frv_TRUE
 CC_FOR_TARGET_FRV
@@ -1087,6 +1092,9 @@ CC_FOR_TARGET_FRV
 AS_FOR_TARGET_FT32
 LD_FOR_TARGET_FT32
 CC_FOR_TARGET_FT32
+AS_FOR_TARGET_JRISC
+LD_FOR_TARGET_JRISC
+CC_FOR_TARGET_JRISC
 AS_FOR_TARGET_H8300
 LD_FOR_TARGET_H8300
 CC_FOR_TARGET_H8300
@@ -1941,6 +1949,12 @@ Some influential environment variables:
               Linker for ft32 tests
   CC_FOR_TARGET_FT32
               C compiler for ft32 tests
+  AS_FOR_TARGET_JRISC
+              Assembler for jrisc tests
+  LD_FOR_TARGET_JRISC
+              Linker for jrisc tests
+  CC_FOR_TARGET_JRISC
+              C compiler for jrisc tests
   AS_FOR_TARGET_H8300
               Assembler for h8300 tests
   LD_FOR_TARGET_H8300
@@ -15614,6 +15628,41 @@ else
   SIM_ENABLE_ARCH_ft32_FALSE=
 fi
 
+  sim_enable_arch_jrisc=false
+  case "${targ}" in
+    all|jrisc-*-*)
+      if test "${targ}" = "${target}"; then
+        SIM_PRIMARY_TARGET=jrisc
+      fi
+        ENABLE_SIM=yes
+  as_fn_append SIM_ENABLED_ARCHES " jrisc"
+  ac_config_files="$ac_config_files jrisc/.gdbinit:common/gdbinit.in"
+
+
+      sim_enable_arch_jrisc=true
+      ;;
+  esac
+
+
+
+
+  if test "$SIM_PRIMARY_TARGET" = "jrisc"; then :
+      : "${AS_FOR_TARGET_JRISC:=\$(AS_FOR_TARGET)}"
+    : "${LD_FOR_TARGET_JRISC:=\$(LD_FOR_TARGET)}"
+    : "${CC_FOR_TARGET_JRISC:=\$(CC_FOR_TARGET)}"
+
+fi
+
+as_fn_append SIM_TOOLCHAIN_VARS " AS_FOR_TARGET_JRISC LD_FOR_TARGET_JRISC CC_FOR_TARGET_JRISC"
+
+   if ${sim_enable_arch_jrisc}; then
+  SIM_ENABLE_ARCH_jrisc_TRUE=
+  SIM_ENABLE_ARCH_jrisc_FALSE='#'
+else
+  SIM_ENABLE_ARCH_jrisc_TRUE='#'
+  SIM_ENABLE_ARCH_jrisc_FALSE=
+fi
+
   sim_enable_arch_h8300=false
   case "${targ}" in
     all|h8300*-*-*)
@@ -17933,6 +17982,10 @@ if test -z "${SIM_ENABLE_ARCH_ft32_TRUE}" && test -z "${SIM_ENABLE_ARCH_ft32_FAL
   as_fn_error $? "conditional \"SIM_ENABLE_ARCH_ft32\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
+if test -z "${SIM_ENABLE_ARCH_jrisc_TRUE}" && test -z "${SIM_ENABLE_ARCH_jrisc_FALSE}"; then
+  as_fn_error $? "conditional \"SIM_ENABLE_ARCH_jrisc\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
 if test -z "${SIM_ENABLE_ARCH_h8300_TRUE}" && test -z "${SIM_ENABLE_ARCH_h8300_FALSE}"; then
   as_fn_error $? "conditional \"SIM_ENABLE_ARCH_h8300\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
@@ -18906,6 +18959,7 @@ do
     "d10v/.gdbinit") CONFIG_FILES="$CONFIG_FILES d10v/.gdbinit:common/gdbinit.in" ;;
     "frv/.gdbinit") CONFIG_FILES="$CONFIG_FILES frv/.gdbinit:common/gdbinit.in" ;;
     "ft32/.gdbinit") CONFIG_FILES="$CONFIG_FILES ft32/.gdbinit:common/gdbinit.in" ;;
+    "jrisc/.gdbinit") CONFIG_FILES="$CONFIG_FILES jrisc/.gdbinit:common/gdbinit.in" ;;
     "h8300/.gdbinit") CONFIG_FILES="$CONFIG_FILES h8300/.gdbinit:common/gdbinit.in" ;;
     "iq2000/.gdbinit") CONFIG_FILES="$CONFIG_FILES iq2000/.gdbinit:common/gdbinit.in" ;;
     "lm32/.gdbinit") CONFIG_FILES="$CONFIG_FILES lm32/.gdbinit:common/gdbinit.in" ;;

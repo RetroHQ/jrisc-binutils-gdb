@@ -142,6 +142,9 @@ endif
 if SIM_ENABLE_ARCH_iq2000
 include iq2000/local.mk
 endif
+if SIM_ENABLE_ARCH_jrisc
+include jrisc/local.mk
+endif
 if SIM_ENABLE_ARCH_lm32
 include lm32/local.mk
 endif

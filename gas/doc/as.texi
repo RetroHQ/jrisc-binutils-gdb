@@ -400,6 +400,14 @@ gcc(1), ld(1), and the Info entries for @file{binutils} and @file{ld}.
 @emph{Target IP2K options:}
    [@b{-mip2022}|@b{-mip2022ext}]
 @end ifset
+@ifset JRISC
+
+@emph{Target Atari Jaguar RISC options:}
+   [@b{-mcpu}=@var{core}|@b{-mgpu}|@b{-mdsp}]
+   [@b{-mrelax}|@b{-mno-relax}]
+   [@b{-mauto-nop}|@b{-mno-auto-nop}]
+   [@b{--warn-hazards}|@b{--no-warn-hazards}]
+@end ifset
 @ifset LOONGARCH
 
 @emph{Target LOONGARCH options:}
@@ -1271,6 +1279,24 @@ Restores the default behaviour, which restricts the permitted instructions to
 just the basic IP2022 ones.
 
 @end table
+@end ifset
+
+@ifset JRISC
+
+@ifclear man
+@xref{JRISC Options}, for the options available when @value{AS} is configured
+for an Atari Jaguar RISC processor.
+@end ifclear
+
+@ifset man
+@c man begin OPTIONS
+The following options are available when @value{AS} is configured for an
+Atari Jaguar RISC processor.
+@c man end
+@c man begin INCLUDE
+@include c-jrisc.texi
+@c ended inside the included file
+@end ifset
 @end ifset
 
 @ifset M32C
@@ -8301,6 +8327,9 @@ subject, see the hardware manufacturer's manual.
 @ifset IP2K
 * IP2K-Dependent::              IP2K Dependent Features
 @end ifset
+@ifset JRISC
+* JRISC-Dependent::             Atari Jaguar RISC Dependent Features
+@end ifset
 @ifset LOONGARCH
 * LoongArch-Dependent::         LoongArch Dependent Features
 @end ifset
@@ -8522,6 +8551,10 @@ family.
 
 @ifset IP2K
 @include c-ip2k.texi
+@end ifset
+
+@ifset JRISC
+@include c-jrisc.texi
 @end ifset
 
 @ifset LM32

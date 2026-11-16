@@ -72,6 +72,12 @@ GNU/Linux/MicroBlaze (gdbserver) microblazeel-*linux*
 
 AArch64 MinGW                   aarch64-*-mingw*
 
+Atari Jaguar RISC (TOM GPU and JERRY DSP)   jrisc-*-elf
+
+* New simulators
+
+Atari Jaguar RISC (TOM GPU and JERRY DSP)   jrisc-*-elf
+
 * New commands
 
 set local-environment

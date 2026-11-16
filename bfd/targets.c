@@ -924,6 +924,7 @@ extern const bfd_target tilepro_elf32_vec;
 extern const bfd_target v800_elf32_vec;
 extern const bfd_target v850_elf32_vec;
 extern const bfd_target ft32_elf32_vec;
+extern const bfd_target jrisc_elf32_vec;
 extern const bfd_target vax_aout_1knbsd_vec;
 extern const bfd_target vax_aout_nbsd_vec;
 extern const bfd_target vax_elf32_vec;
@@ -1326,6 +1327,8 @@ static const bfd_target * const _bfd_target_vector[] =
 	&tilepro_elf32_vec,
 
 	&ft32_elf32_vec,
+
+	&jrisc_elf32_vec,
 
 	&v800_elf32_vec,
 	&v850_elf32_vec,

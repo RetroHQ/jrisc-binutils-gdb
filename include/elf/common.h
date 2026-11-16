@@ -373,6 +373,9 @@
    unofficial e_machine number should eventually ask registry@sco.com for
    an officially blessed number to be added to the list above.	*/
 
+/* Atari Jaguar RISC (TOM GPU / JERRY DSP).  Unofficial.  */
+#define EM_JRISC		0x4a52
+
 /* AVR magic number.  Written in the absense of an ABI.  */
 #define EM_AVR_OLD		0x1057
 

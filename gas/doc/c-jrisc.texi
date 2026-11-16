@@ -1,0 +1,233 @@
+@c Copyright (C) 2026 Free Software Foundation, Inc.
+@c This is part of the GAS manual.
+@c For copying conditions, see the file as.texinfo.
+@c man end
+@ifset GENERIC
+@page
+@node JRISC-Dependent
+@chapter Atari Jaguar RISC Dependent Features
+@end ifset
+
+@cindex Jaguar RISC support
+@cindex TOM support
+@cindex JERRY support
+The Atari Jaguar contains two closely related 32-bit RISC processors:
+the graphics processor (GPU) in the TOM chip and the digital signal
+processor (DSP) in the JERRY chip.  @code{@value{AS}} assembles code for
+either, in a syntax compatible with the Atari MADMAC assembler.
+
+@menu
+* JRISC Options::              Options
+* JRISC Syntax::               Syntax
+* JRISC Directives::           Machine Directives
+* JRISC Hazards::              Pipeline Hazards
+* JRISC Relaxation::           Relaxation
+* JRISC Opcodes::              Opcodes
+@end menu
+
+@node JRISC Options
+@section Options
+@cindex Jaguar RISC options
+@cindex options for Jaguar RISC
+
+@c man begin OPTIONS
+@table @gcctabopt
+
+@cindex @code{-mcpu} command-line option, Jaguar RISC
+@item -mcpu=tom
+@itemx -mcpu=gpu
+@itemx -mgpu
+Assemble for the TOM graphics processor.  This is the default.
+
+@item -mcpu=jerry
+@itemx -mcpu=dsp
+@itemx -mdsp
+Assemble for the JERRY digital signal processor.
+
+@cindex @code{-mrelax} command-line option, Jaguar RISC
+@item -mrelax
+@itemx -mno-relax
+Expand a @code{jr} whose target is out of range, or not known when
+assembling, into @code{movei #@var{target},r28} followed by
+@code{jump @var{cc},(r28)}, and emit the relocations the linker needs to
+shrink such sequences back to @code{jr} when given @option{--relax}.
+Register @code{r28} is reserved for this.  The default is
+@option{-mno-relax}, in which case an out-of-range @code{jr} is an
+error.
+
+@cindex @code{-mauto-nop} command-line option, Jaguar RISC
+@item -mauto-nop
+@itemx --auto-nop
+@itemx -mno-auto-nop
+When a @code{jump}, @code{jr} or @code{movei} would be placed in the delay
+slot of a @code{jump} or @code{jr}, insert a @code{nop} first.  This
+changes the meaning of the code, since the moved instruction no longer
+executes in the delay slot, so a warning is still given unless
+@option{--no-warn-hazards} is used.
+
+@cindex @code{--no-warn-hazards} command-line option, Jaguar RISC
+@item --warn-hazards
+@itemx --no-warn-hazards
+Enable (the default) or disable warnings about pipeline hazards.
+@xref{JRISC Hazards}.
+
+@end table
+@c man end
+
+@node JRISC Syntax
+@section Syntax
+@menu
+* JRISC Chars::                Special Characters
+* JRISC Regs::                 Register Names
+* JRISC Numbers::              Numbers
+* JRISC Operands::             Operands
+@end menu
+
+@node JRISC Chars
+@subsection Special Characters
+
+@cindex line comment character, Jaguar RISC
+@cindex Jaguar RISC line comment character
+@samp{;} starts a comment anywhere on a line.  @samp{*} and @samp{#}
+start a comment when they are the first character of a line.
+
+@node JRISC Regs
+@subsection Register Names
+
+@cindex Jaguar RISC register names
+@cindex register names, Jaguar RISC
+The general registers are @code{r0} to @code{r31}, in the register bank
+currently selected by the @code{REGPAGE} bit of the flags register.
+Register names are not case sensitive.  @code{pc} may be used as the
+source of @code{move}.  Additional names for registers can be defined
+with @code{.equr} (@pxref{JRISC Directives}).
+
+The tools use an ABI in which @code{r15} is the stack pointer
+(growing downwards), @code{r14} the frame pointer and @code{r29} holds
+the return address.
+
+@node JRISC Numbers
+@subsection Numbers
+
+@cindex Jaguar RISC number syntax
+As in MADMAC, @samp{$} introduces a hexadecimal number and @samp{%} a
+binary number, so @code{$F03000} and @code{%1010} are both valid.  The
+usual C-style @code{0x} and @code{0b} prefixes are also accepted.
+
+@node JRISC Operands
+@subsection Operands
+
+@cindex Jaguar RISC operands
+Operands are written source first, destination last.  Immediates are
+introduced by @samp{#}.  Memory operands are written @code{(r@var{n})},
+@code{(r14+@var{n})}, @code{(r15+@var{n})}, @code{(r14+r@var{n})} or
+@code{(r15+r@var{n})}.  The immediate offset @var{n} of the indexed forms
+counts longwords and must be in the range 1 to 32; @code{(r14+0)} is
+accepted, with a warning, as @code{(r14)}.
+
+Branch conditions use the MADMAC names: @code{t} (or @code{a}),
+@code{ne} (@code{nz}), @code{eq} (@code{z}), @code{cc} (@code{nc},
+@code{hs}), @code{hi}, @code{ncz}, @code{cs} (@code{c}, @code{lo}),
+@code{cnz}, @code{cz}, @code{pl} (@code{nn}), @code{nnnz}, @code{nnz},
+@code{mi} (@code{n}), @code{n_nz}, @code{n_z} and @code{f}.  For example:
+
+@smallexample
+        movei   #$F03000,r0
+loop:   load    (r14+4),r1
+        subq    #1,r2
+        jr      ne,loop
+        store   r1,(r0)
+        jump    t,(r29)
+        nop
+@end smallexample
+
+@node JRISC Directives
+@section Machine Directives
+
+@cindex machine directives, Jaguar RISC
+@cindex Jaguar RISC machine directives
+@table @code
+
+@cindex @code{gpu} directive, Jaguar RISC
+@cindex @code{tom} directive, Jaguar RISC
+@item .gpu
+@itemx .tom
+Assemble the rest of the file for the TOM graphics processor.
+
+@cindex @code{dsp} directive, Jaguar RISC
+@cindex @code{jerry} directive, Jaguar RISC
+@item .dsp
+@itemx .jerry
+Assemble the rest of the file for the JERRY digital signal processor.
+
+An object file contains code for only one processor, so selecting a
+different processor once one has been chosen, by option or directive,
+is an error.
+
+@cindex @code{equr} directive, Jaguar RISC
+@cindex @code{regequ} directive, Jaguar RISC
+@item .equr @var{name}, r@var{n}
+@itemx .regequ @var{name}, r@var{n}
+Make @var{name} another name for register @code{r@var{n}}.
+
+@end table
+
+@node JRISC Hazards
+@section Pipeline Hazards
+
+@cindex Jaguar RISC hazards
+@cindex hazards, Jaguar RISC
+@code{jump} and @code{jr} have a delay slot: the following instruction
+always executes.  Placing another @code{jump} or @code{jr}, or a
+@code{movei}, in a delay slot does not work reliably, and
+@code{@value{AS}} warns when it sees this.  @option{-mauto-nop} inserts a
+@code{nop} instead.  Hazards are tracked between consecutive instructions
+in the same section; a label between them does not hide a hazard, but a
+directive that emits data does.
+
+@node JRISC Relaxation
+@section Relaxation
+
+@cindex Jaguar RISC relaxation
+@cindex relaxation, Jaguar RISC
+A @code{jr} reaches at most 16 words backwards and 15 words forwards.
+With @option{-mrelax}, @code{@value{AS}} turns a @code{jr} that cannot
+reach its target into
+
+@smallexample
+        movei   #target,r28
+        jump    cc,(r28)
+@end smallexample
+
+@noindent
+and marks the sequence with an @code{R_JRISC_RELAX} relocation.  It also
+keeps symbolic relocations, and emits @code{R_JRISC_DIFF*} relocations for
+differences between labels and @code{R_JRISC_ALIGN} relocations for code
+alignment, so that the linker can adjust them.  When linking with
+@option{--relax}, @command{ld} shrinks each marked sequence back to a
+@code{jr} if its target is in the same output section and in range, and
+removing the four bytes does not upset the alignment of anything that
+follows.
+
+@node JRISC Opcodes
+@section Opcodes
+
+@cindex Jaguar RISC opcodes
+@cindex opcodes, Jaguar RISC
+@code{@value{AS}} implements the instruction mnemonics documented in the
+Jaguar Technical Reference Manual.  The instructions specific to one
+processor are:
+
+@table @asis
+@item TOM (GPU) only
+@code{sat8}, @code{sat16}, @code{sat24}, @code{pack}, @code{unpack},
+@code{loadp}, @code{storep}.
+
+@item JERRY (DSP) only
+@code{sat16s}, @code{sat32s}, @code{mirror}, @code{addqmod},
+@code{subqmod}.
+@end table
+
+Using an instruction on the wrong processor is an error.  @code{rolq
+#@var{n},r@var{d}} is accepted as another spelling of @code{rorq
+#32-@var{n},r@var{d}}.

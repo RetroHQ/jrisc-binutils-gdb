@@ -26372,6 +26372,7 @@ acceptable commands.
 * ARC::                         Synopsys ARC
 * ARM::                         ARM
 * BPF::                         eBPF
+* Jaguar RISC::                 Atari Jaguar TOM and JERRY RISC
 * M68K::                        Motorola M68K
 * MicroBlaze::                  Xilinx MicroBlaze
 * MIPS Embedded::               MIPS Embedded
@@ -26529,6 +26530,68 @@ Tell the simulator the offset, measured in bytes, of the
 @code{skb_data} field in the kernel @code{struct sk_buff} structure.
 This offset is used by some BPF specific-purpose load/store
 instructions.  Defaults to 0.
+@end table
+@end table
+
+@node Jaguar RISC
+@subsection Atari Jaguar RISC
+@cindex Atari Jaguar
+@cindex TOM, Jaguar GPU
+@cindex JERRY, Jaguar DSP
+
+@value{GDBN} can debug programs running on either of the Atari
+Jaguar's RISC processors, the graphics processor in TOM and the digital
+signal processor in JERRY, through a remote stub (@pxref{Remote
+Debugging}).  The processor is taken from the executable, or can be
+chosen with @code{set architecture jrisc:gpu} or @code{set architecture
+jrisc:dsp}.
+
+These processors have no breakpoint instruction, so with a remote
+stub @value{GDBN} never inserts breakpoints by writing to the target's
+memory.  The stub must implement breakpoints itself and support the
+@samp{Z0} or @samp{Z1} packets (@pxref{insert breakpoint or watchpoint
+packet}), and must implement single-stepping; a stub can do both by
+halting the processor through the @code{SINGLE_STEP} bit of its control
+register.
+
+Registers @code{r0} to @code{r31} are those of the register bank the
+processor is currently using, as selected by the @code{REGPAGE} and
+@code{IMASK} bits of @code{flags}.  If the target supplies the other
+bank, it appears as @code{ar0} to @code{ar31}, and the pseudo-registers
+@code{r0_b0} to @code{r31_b0} and @code{r0_b1} to @code{r31_b1} name
+the registers of bank 0 and bank 1 regardless of which is active.
+
+@value{GDBN} assumes the calling convention used by GCC, in which
+@code{r15} is the stack pointer, @code{r14} the frame pointer and
+@code{r29} the return address, with arguments in @code{r0} to
+@code{r5} and the return value in @code{r0}.
+
+@cindex Jaguar RISC simulator
+@value{GDBN} also includes a simulator for both processors, used with
+@code{target sim} (@pxref{Target Commands}) and available standalone
+as @command{jrisc-elf-run}.  It simulates the processor, its local RAM
+and control registers, 2@dmn{MB} of main RAM at address 0 and a
+writable 6@dmn{MB} cartridge area at @code{0x800000}; it does not
+simulate interrupts or the rest of the Jaguar.  A program writes a character to the console by
+storing it as a long at @code{0xF0FFF0}, and exits by storing its exit
+status at @code{0xF0FFF4} or by clearing @code{GO} in its control
+register, in which case @code{r0} is the exit status.  The simulator
+treats the instruction word @code{0xE7FF}, which the hardware executes
+as a @code{nop}, as a breakpoint, and @value{GDBN} uses it to insert
+breakpoints when debugging with the simulator.
+
+As on the hardware, local RAM can only be accessed as longs: a byte or
+word load from local RAM returns the whole long, and a byte or word
+store writes its zero-extended value to the whole long.
+
+@table @code
+@item target sim @r{[}@var{simargs}@r{]} @dots{}
+The @value{GDBN} Jaguar RISC simulator accepts the following optional
+arguments.
+
+@table @code
+@item --no-local-ram-warnings
+Do not warn about byte and word accesses to local RAM.
 @end table
 @end table
 
@@ -49718,6 +49781,7 @@ registers using the capitalization used in the description.
 * ARC Features::
 * ARM Features::
 * i386 Features::
+* Jaguar RISC Features::
 * LoongArch Features::
 * MicroBlaze Features::
 * MIPS Features::
@@ -50615,6 +50679,28 @@ describe the user mode register @samp{pl3_ssp} which has 64 bits on
 amd64, 32 bits on amd64 with 32-bit pointer size (X32) and 32 bits on i386.
 Following the restriction of the Linux kernel, only @value{GDBN} for amd64
 targets makes use of this feature for now.
+
+@node Jaguar RISC Features
+@subsection Atari Jaguar RISC Features
+@cindex target descriptions, Jaguar RISC features
+
+The @samp{org.gnu.gdb.jrisc.core} feature is required for Jaguar RISC
+targets.  It should contain registers @samp{r0} through @samp{r31} of
+the active register bank, @samp{pc} and @samp{flags}.
+
+The @samp{org.gnu.gdb.jrisc.altbank} feature is optional.  If present,
+it should contain registers @samp{ar0} through @samp{ar31}, the
+registers of the inactive bank.
+
+The @samp{org.gnu.gdb.jrisc.gpu} feature is optional for the TOM
+graphics processor.  It may contain any of the control registers
+@samp{mtxc}, @samp{mtxa}, @samp{end}, @samp{ctrl}, @samp{remain},
+@samp{divctrl} and @samp{hidata}.
+
+The @samp{org.gnu.gdb.jrisc.dsp} feature is optional for the JERRY
+digital signal processor.  It may contain any of the control registers
+@samp{mtxc}, @samp{mtxa}, @samp{end}, @samp{ctrl}, @samp{remain},
+@samp{divctrl}, @samp{mod} and @samp{machi}.
 
 @node LoongArch Features
 @subsection LoongArch Features

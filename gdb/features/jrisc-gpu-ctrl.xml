@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 Free Software Foundation, Inc.
+
+     Copying and distribution of this file, with or without modification,
+     are permitted in any medium without royalty provided the copyright
+     notice and this notice are preserved.  -->
+
+<!DOCTYPE feature SYSTEM "gdb-target.dtd">
+<!-- TOM (GPU) control registers.  -->
+<feature name="org.gnu.gdb.jrisc.gpu">
+  <reg name="mtxc" bitsize="32" type="int" regnum="66" group="system"/>
+  <reg name="mtxa" bitsize="32" type="data_ptr" regnum="67" group="system"/>
+  <reg name="end" bitsize="32" type="int" regnum="68" group="system"/>
+  <reg name="ctrl" bitsize="32" type="int" regnum="69" group="system"/>
+  <reg name="remain" bitsize="32" type="int" regnum="70" group="system"/>
+  <reg name="divctrl" bitsize="32" type="int" regnum="71" group="system"/>
+  <reg name="hidata" bitsize="32" type="int" regnum="72" group="system"/>
+</feature>

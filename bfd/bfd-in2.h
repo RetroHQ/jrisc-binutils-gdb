@@ -1641,6 +1641,9 @@ enum bfd_architecture
   bfd_arch_ft32,      /* The ft32 processor.  */
 #define bfd_mach_ft32          1
 #define bfd_mach_ft32b         2
+  bfd_arch_jrisc,     /* Atari Jaguar RISC (TOM GPU / JERRY DSP).  */
+#define bfd_mach_jrisc_gpu     1
+#define bfd_mach_jrisc_dsp     2
   bfd_arch_mcore,
   bfd_arch_mep,
 #define bfd_mach_mep           1
@@ -3797,6 +3800,18 @@ enum bfd_reloc_code_real
   BFD_RELOC_FT32_SC1,
   BFD_RELOC_FT32_15,
   BFD_RELOC_FT32_DIFF32,
+
+  /* Atari Jaguar RISC (TOM/JERRY) relocations.  MOVEI32 is a 32-bit
+     value stored low word first; JR is a 5-bit signed word displacement
+     from PC+2; IMM5 is an unsigned 5-bit immediate in bits 9:5.  */
+  BFD_RELOC_JRISC_MOVEI32,
+  BFD_RELOC_JRISC_JR,
+  BFD_RELOC_JRISC_IMM5,
+  BFD_RELOC_JRISC_RELAX,
+  BFD_RELOC_JRISC_ALIGN,
+  BFD_RELOC_JRISC_DIFF8,
+  BFD_RELOC_JRISC_DIFF16,
+  BFD_RELOC_JRISC_DIFF32,
 
   /* Fujitsu Frv Relocations.  */
   BFD_RELOC_FRV_LABEL16,

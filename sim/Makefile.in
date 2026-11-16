@@ -111,7 +111,7 @@ check_PROGRAMS = $(am__EXEEXT_9) $(am__EXEEXT_10)
 noinst_PROGRAMS = $(am__EXEEXT_11) $(am__EXEEXT_12) $(am__EXEEXT_13) \
 	$(am__EXEEXT_14) $(am__EXEEXT_15) $(am__EXEEXT_16) \
 	$(am__EXEEXT_17) $(am__EXEEXT_18) $(am__EXEEXT_19) \
-	$(am__EXEEXT_20) $(am__EXEEXT_21) $(am__EXEEXT_22) \
+	$(am__EXEEXT_20) $(am__EXEEXT_21) $(am__EXEEXT_42) $(am__EXEEXT_22) \
 	$(am__EXEEXT_23) $(am__EXEEXT_24) $(am__EXEEXT_25) \
 	$(am__EXEEXT_26) $(am__EXEEXT_27) $(am__EXEEXT_28) \
 	$(am__EXEEXT_29) $(am__EXEEXT_30) $(am__EXEEXT_31) \
@@ -177,7 +177,9 @@ TESTS = testsuite/common/bits32m0$(EXEEXT) \
 @SIM_ENABLE_ARCH_frv_TRUE@am__append_38 = frv/eng.h
 @SIM_ENABLE_ARCH_frv_TRUE@am__append_39 = $(frv_BUILD_OUTPUTS)
 @SIM_ENABLE_ARCH_ft32_TRUE@am__append_40 = ft32/libsim.a
+@SIM_ENABLE_ARCH_jrisc_TRUE@am__append_118 = jrisc/libsim.a
 @SIM_ENABLE_ARCH_ft32_TRUE@am__append_41 = ft32/run
+@SIM_ENABLE_ARCH_jrisc_TRUE@am__append_119 = jrisc/run
 @SIM_ENABLE_ARCH_h8300_TRUE@am__append_42 = h8300/libsim.a
 @SIM_ENABLE_ARCH_h8300_TRUE@am__append_43 = h8300/run
 @SIM_ENABLE_ARCH_iq2000_TRUE@am__append_44 = iq2000/libsim.a
@@ -368,7 +370,7 @@ mkinstalldirs = $(SHELL) $(top_srcdir)/../mkinstalldirs
 CONFIG_HEADER = config.h
 CONFIG_CLEAN_FILES = aarch64/.gdbinit avr/.gdbinit bfin/.gdbinit \
 	bpf/.gdbinit cr16/.gdbinit cris/.gdbinit d10v/.gdbinit \
-	frv/.gdbinit ft32/.gdbinit h8300/.gdbinit iq2000/.gdbinit \
+	frv/.gdbinit ft32/.gdbinit jrisc/.gdbinit h8300/.gdbinit iq2000/.gdbinit \
 	lm32/.gdbinit m32c/.gdbinit m32r/.gdbinit m68hc11/.gdbinit \
 	mcore/.gdbinit microblaze/.gdbinit mips/.gdbinit \
 	mn10300/.gdbinit moxie/.gdbinit msp430/.gdbinit or1k/.gdbinit \
@@ -557,17 +559,29 @@ frv_libsim_a_AR = $(AR) $(ARFLAGS)
 frv_libsim_a_OBJECTS = $(am_frv_libsim_a_OBJECTS) \
 	$(nodist_frv_libsim_a_OBJECTS)
 ft32_libsim_a_AR = $(AR) $(ARFLAGS)
+jrisc_libsim_a_AR = $(AR) $(ARFLAGS)
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32_libsim_a_DEPENDENCIES = $(patsubst \
 @SIM_ENABLE_ARCH_ft32_TRUE@	%,ft32/%,$(SIM_NEW_COMMON_OBJS)) \
 @SIM_ENABLE_ARCH_ft32_TRUE@	$(patsubst \
 @SIM_ENABLE_ARCH_ft32_TRUE@	%,ft32/dv-%.o,$(SIM_HW_DEVICES)) \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/interp.o ft32/sim-resume.o
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc_libsim_a_DEPENDENCIES = $(patsubst \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	%,jrisc/%,$(SIM_NEW_COMMON_OBJS)) \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	$(patsubst \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	%,jrisc/dv-%.o,$(SIM_HW_DEVICES)) \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/interp.o jrisc/sim-resume.o
 @SIM_ENABLE_ARCH_ft32_TRUE@am_ft32_libsim_a_OBJECTS =  \
 @SIM_ENABLE_ARCH_ft32_TRUE@	$(am__objects_1)
+@SIM_ENABLE_ARCH_jrisc_TRUE@am_jrisc_libsim_a_OBJECTS =  \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	$(am__objects_1)
 @SIM_ENABLE_ARCH_ft32_TRUE@nodist_ft32_libsim_a_OBJECTS =  \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/modules.$(OBJEXT)
+@SIM_ENABLE_ARCH_jrisc_TRUE@nodist_jrisc_libsim_a_OBJECTS =  \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/modules.$(OBJEXT)
 ft32_libsim_a_OBJECTS = $(am_ft32_libsim_a_OBJECTS) \
 	$(nodist_ft32_libsim_a_OBJECTS)
+jrisc_libsim_a_OBJECTS = $(am_jrisc_libsim_a_OBJECTS) \
+	$(nodist_jrisc_libsim_a_OBJECTS)
 h8300_libsim_a_AR = $(AR) $(ARFLAGS)
 @SIM_ENABLE_ARCH_h8300_TRUE@h8300_libsim_a_DEPENDENCIES =  \
 @SIM_ENABLE_ARCH_h8300_TRUE@	h8300/compile.o $(patsubst \
@@ -950,6 +964,7 @@ am__EXEEXT_9 = testsuite/common/bits32m0$(EXEEXT) \
 @SIM_ENABLE_ARCH_examples_TRUE@	example-synacor/run$(EXEEXT)
 @SIM_ENABLE_ARCH_frv_TRUE@am__EXEEXT_20 = frv/run$(EXEEXT)
 @SIM_ENABLE_ARCH_ft32_TRUE@am__EXEEXT_21 = ft32/run$(EXEEXT)
+@SIM_ENABLE_ARCH_jrisc_TRUE@am__EXEEXT_42 = jrisc/run$(EXEEXT)
 @SIM_ENABLE_ARCH_h8300_TRUE@am__EXEEXT_22 = h8300/run$(EXEEXT)
 @SIM_ENABLE_ARCH_iq2000_TRUE@am__EXEEXT_23 = iq2000/run$(EXEEXT)
 @SIM_ENABLE_ARCH_lm32_TRUE@am__EXEEXT_24 = lm32/run$(EXEEXT)
@@ -1042,9 +1057,13 @@ frv_run_OBJECTS = $(am_frv_run_OBJECTS)
 @SIM_ENABLE_ARCH_frv_TRUE@frv_run_DEPENDENCIES = frv/nrun.o \
 @SIM_ENABLE_ARCH_frv_TRUE@	frv/libsim.a $(am__DEPENDENCIES_4)
 am_ft32_run_OBJECTS =
+am_jrisc_run_OBJECTS =
 ft32_run_OBJECTS = $(am_ft32_run_OBJECTS)
+jrisc_run_OBJECTS = $(am_jrisc_run_OBJECTS)
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32_run_DEPENDENCIES = ft32/nrun.o \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/libsim.a $(am__DEPENDENCIES_4)
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc_run_DEPENDENCIES = jrisc/nrun.o \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/libsim.a $(am__DEPENDENCIES_4)
 am_h8300_run_OBJECTS =
 h8300_run_OBJECTS = $(am_h8300_run_OBJECTS)
 @SIM_ENABLE_ARCH_h8300_TRUE@h8300_run_DEPENDENCIES = h8300/nrun.o \
@@ -1254,7 +1273,7 @@ SOURCES = $(aarch64_libsim_a_SOURCES) \
 	$(example_synacor_libsim_a_SOURCES) \
 	$(nodist_example_synacor_libsim_a_SOURCES) \
 	$(frv_libsim_a_SOURCES) $(nodist_frv_libsim_a_SOURCES) \
-	$(ft32_libsim_a_SOURCES) $(nodist_ft32_libsim_a_SOURCES) \
+	$(ft32_libsim_a_SOURCES) $(nodist_ft32_libsim_a_SOURCES) $(jrisc_libsim_a_SOURCES) $(nodist_jrisc_libsim_a_SOURCES) \
 	$(h8300_libsim_a_SOURCES) $(nodist_h8300_libsim_a_SOURCES) \
 	$(igen_libigen_a_SOURCES) $(iq2000_libsim_a_SOURCES) \
 	$(nodist_iq2000_libsim_a_SOURCES) $(lm32_libsim_a_SOURCES) \
@@ -1283,7 +1302,7 @@ SOURCES = $(aarch64_libsim_a_SOURCES) \
 	$(d10v_gencode_SOURCES) $(d10v_run_SOURCES) \
 	$(erc32_run_SOURCES) erc32/sis.c \
 	$(example_synacor_run_SOURCES) $(frv_run_SOURCES) \
-	$(ft32_run_SOURCES) $(h8300_run_SOURCES) \
+	$(ft32_run_SOURCES) $(jrisc_run_SOURCES) $(h8300_run_SOURCES) \
 	$(igen_filter_SOURCES) $(igen_gen_SOURCES) \
 	$(igen_igen_SOURCES) $(igen_ld_cache_SOURCES) \
 	$(igen_ld_decode_SOURCES) $(igen_ld_insn_SOURCES) \
@@ -1562,6 +1581,7 @@ AS_FOR_TARGET_ERC32 = @AS_FOR_TARGET_ERC32@
 AS_FOR_TARGET_EXAMPLE_SYNACOR = @AS_FOR_TARGET_EXAMPLE_SYNACOR@
 AS_FOR_TARGET_FRV = @AS_FOR_TARGET_FRV@
 AS_FOR_TARGET_FT32 = @AS_FOR_TARGET_FT32@
+AS_FOR_TARGET_JRISC = @AS_FOR_TARGET_JRISC@
 AS_FOR_TARGET_H8300 = @AS_FOR_TARGET_H8300@
 AS_FOR_TARGET_IQ2000 = @AS_FOR_TARGET_IQ2000@
 AS_FOR_TARGET_LM32 = @AS_FOR_TARGET_LM32@
@@ -1603,6 +1623,7 @@ CC_FOR_TARGET_ERC32 = @CC_FOR_TARGET_ERC32@
 CC_FOR_TARGET_EXAMPLE_SYNACOR = @CC_FOR_TARGET_EXAMPLE_SYNACOR@
 CC_FOR_TARGET_FRV = @CC_FOR_TARGET_FRV@
 CC_FOR_TARGET_FT32 = @CC_FOR_TARGET_FT32@
+CC_FOR_TARGET_JRISC = @CC_FOR_TARGET_JRISC@
 CC_FOR_TARGET_H8300 = @CC_FOR_TARGET_H8300@
 CC_FOR_TARGET_IQ2000 = @CC_FOR_TARGET_IQ2000@
 CC_FOR_TARGET_LM32 = @CC_FOR_TARGET_LM32@
@@ -1664,6 +1685,7 @@ LD_FOR_TARGET_ERC32 = @LD_FOR_TARGET_ERC32@
 LD_FOR_TARGET_EXAMPLE_SYNACOR = @LD_FOR_TARGET_EXAMPLE_SYNACOR@
 LD_FOR_TARGET_FRV = @LD_FOR_TARGET_FRV@
 LD_FOR_TARGET_FT32 = @LD_FOR_TARGET_FT32@
+LD_FOR_TARGET_JRISC = @LD_FOR_TARGET_JRISC@
 LD_FOR_TARGET_H8300 = @LD_FOR_TARGET_H8300@
 LD_FOR_TARGET_IQ2000 = @LD_FOR_TARGET_IQ2000@
 LD_FOR_TARGET_LM32 = @LD_FOR_TARGET_LM32@
@@ -1836,7 +1858,7 @@ EXTRA_LIBRARIES = igen/libigen.a $(am__append_99)
 noinst_LIBRARIES = common/libcommon.a $(am__append_3) $(am__append_5) \
 	$(am__append_7) $(am__append_9) $(am__append_11) \
 	$(am__append_17) $(am__append_23) $(am__append_29) \
-	$(am__append_33) $(am__append_35) $(am__append_40) \
+	$(am__append_33) $(am__append_35) $(am__append_40) $(am__append_118) \
 	$(am__append_42) $(am__append_44) $(am__append_49) \
 	$(am__append_54) $(am__append_58) $(am__append_63) \
 	$(am__append_67) $(am__append_69) $(am__append_74) \
@@ -2380,21 +2402,35 @@ testsuite_common_CPPFLAGS = \
 
 @SIM_ENABLE_ARCH_ft32_TRUE@nodist_ft32_libsim_a_SOURCES = \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/modules.c
+@SIM_ENABLE_ARCH_jrisc_TRUE@nodist_jrisc_libsim_a_SOURCES = \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/modules.c
 
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32_libsim_a_SOURCES = \
 @SIM_ENABLE_ARCH_ft32_TRUE@	$(common_libcommon_a_SOURCES)
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc_libsim_a_SOURCES = \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	$(common_libcommon_a_SOURCES)
 
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32_libsim_a_LIBADD = \
 @SIM_ENABLE_ARCH_ft32_TRUE@	$(patsubst %,ft32/%,$(SIM_NEW_COMMON_OBJS)) \
 @SIM_ENABLE_ARCH_ft32_TRUE@	$(patsubst %,ft32/dv-%.o,$(SIM_HW_DEVICES)) \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/interp.o \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/sim-resume.o
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc_libsim_a_LIBADD = \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	$(patsubst %,jrisc/%,$(SIM_NEW_COMMON_OBJS)) \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	$(patsubst %,jrisc/dv-%.o,$(SIM_HW_DEVICES)) \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/interp.o \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/sim-resume.o
 
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32_run_SOURCES = 
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc_run_SOURCES = 
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32_run_LDADD = \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/nrun.o \
 @SIM_ENABLE_ARCH_ft32_TRUE@	ft32/libsim.a \
 @SIM_ENABLE_ARCH_ft32_TRUE@	$(SIM_COMMON_LIBS)
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc_run_LDADD = \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/nrun.o \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	jrisc/libsim.a \
+@SIM_ENABLE_ARCH_jrisc_TRUE@	$(SIM_COMMON_LIBS)
 
 @SIM_ENABLE_ARCH_h8300_TRUE@nodist_h8300_libsim_a_SOURCES = \
 @SIM_ENABLE_ARCH_h8300_TRUE@	h8300/modules.c
@@ -3190,7 +3226,7 @@ all: $(BUILT_SOURCES) config.h
 .SUFFIXES: .c .lo .log .o .obj .test .test$(EXEEXT) .trs
 am--refresh: Makefile
 	@:
-$(srcdir)/Makefile.in: @MAINTAINER_MODE_TRUE@ $(srcdir)/Makefile.am $(srcdir)/common/local.mk $(srcdir)/igen/local.mk $(srcdir)/testsuite/local.mk $(srcdir)/testsuite/common/local.mk $(srcdir)/aarch64/local.mk $(srcdir)/avr/local.mk $(srcdir)/bfin/local.mk $(srcdir)/bpf/local.mk $(srcdir)/cr16/local.mk $(srcdir)/cris/local.mk $(srcdir)/d10v/local.mk $(srcdir)/erc32/local.mk $(srcdir)/example-synacor/local.mk $(srcdir)/frv/local.mk $(srcdir)/ft32/local.mk $(srcdir)/h8300/local.mk $(srcdir)/iq2000/local.mk $(srcdir)/lm32/local.mk $(srcdir)/m32c/local.mk $(srcdir)/m32r/local.mk $(srcdir)/m68hc11/local.mk $(srcdir)/mcore/local.mk $(srcdir)/microblaze/local.mk $(srcdir)/mips/local.mk $(srcdir)/mn10300/local.mk $(srcdir)/moxie/local.mk $(srcdir)/msp430/local.mk $(srcdir)/or1k/local.mk $(srcdir)/ppc/local.mk $(srcdir)/pru/local.mk $(srcdir)/riscv/local.mk $(srcdir)/rl78/local.mk $(srcdir)/rx/local.mk $(srcdir)/sh/local.mk $(srcdir)/v850/local.mk $(am__configure_deps)
+$(srcdir)/Makefile.in: @MAINTAINER_MODE_TRUE@ $(srcdir)/Makefile.am $(srcdir)/common/local.mk $(srcdir)/igen/local.mk $(srcdir)/testsuite/local.mk $(srcdir)/testsuite/common/local.mk $(srcdir)/aarch64/local.mk $(srcdir)/avr/local.mk $(srcdir)/bfin/local.mk $(srcdir)/bpf/local.mk $(srcdir)/cr16/local.mk $(srcdir)/cris/local.mk $(srcdir)/d10v/local.mk $(srcdir)/erc32/local.mk $(srcdir)/example-synacor/local.mk $(srcdir)/frv/local.mk $(srcdir)/ft32/local.mk $(srcdir)/jrisc/local.mk $(srcdir)/h8300/local.mk $(srcdir)/iq2000/local.mk $(srcdir)/lm32/local.mk $(srcdir)/m32c/local.mk $(srcdir)/m32r/local.mk $(srcdir)/m68hc11/local.mk $(srcdir)/mcore/local.mk $(srcdir)/microblaze/local.mk $(srcdir)/mips/local.mk $(srcdir)/mn10300/local.mk $(srcdir)/moxie/local.mk $(srcdir)/msp430/local.mk $(srcdir)/or1k/local.mk $(srcdir)/ppc/local.mk $(srcdir)/pru/local.mk $(srcdir)/riscv/local.mk $(srcdir)/rl78/local.mk $(srcdir)/rx/local.mk $(srcdir)/sh/local.mk $(srcdir)/v850/local.mk $(am__configure_deps)
 	@for dep in $?; do \
 	  case '$(am__configure_deps)' in \
 	    *$$dep*) \
@@ -3212,7 +3248,7 @@ Makefile: $(srcdir)/Makefile.in $(top_builddir)/config.status
 	    echo ' cd $(top_builddir) && $(SHELL) ./config.status $@ $(am__depfiles_maybe)'; \
 	    cd $(top_builddir) && $(SHELL) ./config.status $@ $(am__depfiles_maybe);; \
 	esac;
-$(srcdir)/common/local.mk $(srcdir)/igen/local.mk $(srcdir)/testsuite/local.mk $(srcdir)/testsuite/common/local.mk $(srcdir)/aarch64/local.mk $(srcdir)/avr/local.mk $(srcdir)/bfin/local.mk $(srcdir)/bpf/local.mk $(srcdir)/cr16/local.mk $(srcdir)/cris/local.mk $(srcdir)/d10v/local.mk $(srcdir)/erc32/local.mk $(srcdir)/example-synacor/local.mk $(srcdir)/frv/local.mk $(srcdir)/ft32/local.mk $(srcdir)/h8300/local.mk $(srcdir)/iq2000/local.mk $(srcdir)/lm32/local.mk $(srcdir)/m32c/local.mk $(srcdir)/m32r/local.mk $(srcdir)/m68hc11/local.mk $(srcdir)/mcore/local.mk $(srcdir)/microblaze/local.mk $(srcdir)/mips/local.mk $(srcdir)/mn10300/local.mk $(srcdir)/moxie/local.mk $(srcdir)/msp430/local.mk $(srcdir)/or1k/local.mk $(srcdir)/ppc/local.mk $(srcdir)/pru/local.mk $(srcdir)/riscv/local.mk $(srcdir)/rl78/local.mk $(srcdir)/rx/local.mk $(srcdir)/sh/local.mk $(srcdir)/v850/local.mk $(am__empty):
+$(srcdir)/common/local.mk $(srcdir)/igen/local.mk $(srcdir)/testsuite/local.mk $(srcdir)/testsuite/common/local.mk $(srcdir)/aarch64/local.mk $(srcdir)/avr/local.mk $(srcdir)/bfin/local.mk $(srcdir)/bpf/local.mk $(srcdir)/cr16/local.mk $(srcdir)/cris/local.mk $(srcdir)/d10v/local.mk $(srcdir)/erc32/local.mk $(srcdir)/example-synacor/local.mk $(srcdir)/frv/local.mk $(srcdir)/ft32/local.mk $(srcdir)/jrisc/local.mk $(srcdir)/h8300/local.mk $(srcdir)/iq2000/local.mk $(srcdir)/lm32/local.mk $(srcdir)/m32c/local.mk $(srcdir)/m32r/local.mk $(srcdir)/m68hc11/local.mk $(srcdir)/mcore/local.mk $(srcdir)/microblaze/local.mk $(srcdir)/mips/local.mk $(srcdir)/mn10300/local.mk $(srcdir)/moxie/local.mk $(srcdir)/msp430/local.mk $(srcdir)/or1k/local.mk $(srcdir)/ppc/local.mk $(srcdir)/pru/local.mk $(srcdir)/riscv/local.mk $(srcdir)/rl78/local.mk $(srcdir)/rx/local.mk $(srcdir)/sh/local.mk $(srcdir)/v850/local.mk $(am__empty):
 
 $(top_builddir)/config.status: $(top_srcdir)/configure $(CONFIG_STATUS_DEPENDENCIES)
 	$(SHELL) ./config.status --recheck
@@ -3254,6 +3290,8 @@ d10v/.gdbinit: $(top_builddir)/config.status $(top_srcdir)/common/gdbinit.in
 frv/.gdbinit: $(top_builddir)/config.status $(top_srcdir)/common/gdbinit.in
 	cd $(top_builddir) && $(SHELL) ./config.status $@
 ft32/.gdbinit: $(top_builddir)/config.status $(top_srcdir)/common/gdbinit.in
+	cd $(top_builddir) && $(SHELL) ./config.status $@
+jrisc/.gdbinit: $(top_builddir)/config.status $(top_srcdir)/common/gdbinit.in
 	cd $(top_builddir) && $(SHELL) ./config.status $@
 h8300/.gdbinit: $(top_builddir)/config.status $(top_srcdir)/common/gdbinit.in
 	cd $(top_builddir) && $(SHELL) ./config.status $@
@@ -3468,16 +3506,28 @@ frv/libsim.a: $(frv_libsim_a_OBJECTS) $(frv_libsim_a_DEPENDENCIES) $(EXTRA_frv_l
 ft32/$(am__dirstamp):
 	@$(MKDIR_P) ft32
 	@: > ft32/$(am__dirstamp)
+jrisc/$(am__dirstamp):
+	@$(MKDIR_P) jrisc
+	@: > jrisc/$(am__dirstamp)
 ft32/$(DEPDIR)/$(am__dirstamp):
 	@$(MKDIR_P) ft32/$(DEPDIR)
 	@: > ft32/$(DEPDIR)/$(am__dirstamp)
+jrisc/$(DEPDIR)/$(am__dirstamp):
+	@$(MKDIR_P) jrisc/$(DEPDIR)
+	@: > jrisc/$(DEPDIR)/$(am__dirstamp)
 ft32/modules.$(OBJEXT): ft32/$(am__dirstamp) \
 	ft32/$(DEPDIR)/$(am__dirstamp)
+jrisc/modules.$(OBJEXT): jrisc/$(am__dirstamp) \
+	jrisc/$(DEPDIR)/$(am__dirstamp)
 
 ft32/libsim.a: $(ft32_libsim_a_OBJECTS) $(ft32_libsim_a_DEPENDENCIES) $(EXTRA_ft32_libsim_a_DEPENDENCIES) ft32/$(am__dirstamp)
 	$(AM_V_at)-rm -f ft32/libsim.a
 	$(AM_V_AR)$(ft32_libsim_a_AR) ft32/libsim.a $(ft32_libsim_a_OBJECTS) $(ft32_libsim_a_LIBADD)
 	$(AM_V_at)$(RANLIB) ft32/libsim.a
+jrisc/libsim.a: $(jrisc_libsim_a_OBJECTS) $(jrisc_libsim_a_DEPENDENCIES) $(EXTRA_jrisc_libsim_a_DEPENDENCIES) jrisc/$(am__dirstamp)
+	$(AM_V_at)-rm -f jrisc/libsim.a
+	$(AM_V_AR)$(jrisc_libsim_a_AR) jrisc/libsim.a $(jrisc_libsim_a_OBJECTS) $(jrisc_libsim_a_LIBADD)
+	$(AM_V_at)$(RANLIB) jrisc/libsim.a
 h8300/$(am__dirstamp):
 	@$(MKDIR_P) h8300
 	@: > h8300/$(am__dirstamp)
@@ -3886,6 +3936,9 @@ frv/run$(EXEEXT): $(frv_run_OBJECTS) $(frv_run_DEPENDENCIES) $(EXTRA_frv_run_DEP
 ft32/run$(EXEEXT): $(ft32_run_OBJECTS) $(ft32_run_DEPENDENCIES) $(EXTRA_ft32_run_DEPENDENCIES) ft32/$(am__dirstamp)
 	@rm -f ft32/run$(EXEEXT)
 	$(AM_V_CCLD)$(LINK) $(ft32_run_OBJECTS) $(ft32_run_LDADD) $(LIBS)
+jrisc/run$(EXEEXT): $(jrisc_run_OBJECTS) $(jrisc_run_DEPENDENCIES) $(EXTRA_jrisc_run_DEPENDENCIES) jrisc/$(am__dirstamp)
+	@rm -f jrisc/run$(EXEEXT)
+	$(AM_V_CCLD)$(LINK) $(jrisc_run_OBJECTS) $(jrisc_run_LDADD) $(LIBS)
 
 h8300/run$(EXEEXT): $(h8300_run_OBJECTS) $(h8300_run_DEPENDENCIES) $(EXTRA_h8300_run_DEPENDENCIES) h8300/$(am__dirstamp)
 	@rm -f h8300/run$(EXEEXT)
@@ -4064,6 +4117,7 @@ mostlyclean-compile:
 	-rm -f example-synacor/*.$(OBJEXT)
 	-rm -f frv/*.$(OBJEXT)
 	-rm -f ft32/*.$(OBJEXT)
+	-rm -f jrisc/*.$(OBJEXT)
 	-rm -f h8300/*.$(OBJEXT)
 	-rm -f igen/*.$(OBJEXT)
 	-rm -f iq2000/*.$(OBJEXT)
@@ -4115,6 +4169,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@example-synacor/$(DEPDIR)/modules.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@frv/$(DEPDIR)/modules.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@ft32/$(DEPDIR)/modules.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@jrisc/$(DEPDIR)/modules.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@h8300/$(DEPDIR)/modules.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@igen/$(DEPDIR)/filter.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@igen/$(DEPDIR)/filter_host.Po@am__quote@
@@ -4217,6 +4272,7 @@ clean-libtool:
 	-rm -rf example-synacor/.libs example-synacor/_libs
 	-rm -rf frv/.libs frv/_libs
 	-rm -rf ft32/.libs ft32/_libs
+	-rm -rf jrisc/.libs jrisc/_libs
 	-rm -rf h8300/.libs h8300/_libs
 	-rm -rf igen/.libs igen/_libs
 	-rm -rf iq2000/.libs iq2000/_libs
@@ -4736,7 +4792,9 @@ distclean-generic:
 	-rm -f frv/$(DEPDIR)/$(am__dirstamp)
 	-rm -f frv/$(am__dirstamp)
 	-rm -f ft32/$(DEPDIR)/$(am__dirstamp)
+	-rm -f jrisc/$(DEPDIR)/$(am__dirstamp)
 	-rm -f ft32/$(am__dirstamp)
+	-rm -f jrisc/$(am__dirstamp)
 	-rm -f h8300/$(DEPDIR)/$(am__dirstamp)
 	-rm -f h8300/$(am__dirstamp)
 	-rm -f igen/$(DEPDIR)/$(am__dirstamp)
@@ -4794,7 +4852,7 @@ clean-am: clean-checkPROGRAMS clean-generic clean-libtool \
 
 distclean: distclean-am
 	-rm -f $(am__CONFIG_DISTCLEAN_FILES)
-	-rm -rf aarch64/$(DEPDIR) avr/$(DEPDIR) bfin/$(DEPDIR) bpf/$(DEPDIR) common/$(DEPDIR) cr16/$(DEPDIR) cris/$(DEPDIR) d10v/$(DEPDIR) erc32/$(DEPDIR) example-synacor/$(DEPDIR) frv/$(DEPDIR) ft32/$(DEPDIR) h8300/$(DEPDIR) igen/$(DEPDIR) iq2000/$(DEPDIR) lm32/$(DEPDIR) m32c/$(DEPDIR) m32r/$(DEPDIR) m68hc11/$(DEPDIR) mcore/$(DEPDIR) microblaze/$(DEPDIR) mips/$(DEPDIR) mn10300/$(DEPDIR) moxie/$(DEPDIR) msp430/$(DEPDIR) or1k/$(DEPDIR) ppc/$(DEPDIR) pru/$(DEPDIR) riscv/$(DEPDIR) rl78/$(DEPDIR) rx/$(DEPDIR) sh/$(DEPDIR) testsuite/common/$(DEPDIR) v850/$(DEPDIR)
+	-rm -rf aarch64/$(DEPDIR) avr/$(DEPDIR) bfin/$(DEPDIR) bpf/$(DEPDIR) common/$(DEPDIR) cr16/$(DEPDIR) cris/$(DEPDIR) d10v/$(DEPDIR) erc32/$(DEPDIR) example-synacor/$(DEPDIR) frv/$(DEPDIR) ft32/$(DEPDIR) jrisc/$(DEPDIR) h8300/$(DEPDIR) igen/$(DEPDIR) iq2000/$(DEPDIR) lm32/$(DEPDIR) m32c/$(DEPDIR) m32r/$(DEPDIR) m68hc11/$(DEPDIR) mcore/$(DEPDIR) microblaze/$(DEPDIR) mips/$(DEPDIR) mn10300/$(DEPDIR) moxie/$(DEPDIR) msp430/$(DEPDIR) or1k/$(DEPDIR) ppc/$(DEPDIR) pru/$(DEPDIR) riscv/$(DEPDIR) rl78/$(DEPDIR) rx/$(DEPDIR) sh/$(DEPDIR) testsuite/common/$(DEPDIR) v850/$(DEPDIR)
 	-rm -f Makefile
 distclean-am: clean-am distclean-DEJAGNU distclean-compile \
 	distclean-generic distclean-hdr distclean-libtool \
@@ -4845,7 +4903,7 @@ installcheck-am:
 maintainer-clean: maintainer-clean-am
 	-rm -f $(am__CONFIG_DISTCLEAN_FILES)
 	-rm -rf $(top_srcdir)/autom4te.cache
-	-rm -rf aarch64/$(DEPDIR) avr/$(DEPDIR) bfin/$(DEPDIR) bpf/$(DEPDIR) common/$(DEPDIR) cr16/$(DEPDIR) cris/$(DEPDIR) d10v/$(DEPDIR) erc32/$(DEPDIR) example-synacor/$(DEPDIR) frv/$(DEPDIR) ft32/$(DEPDIR) h8300/$(DEPDIR) igen/$(DEPDIR) iq2000/$(DEPDIR) lm32/$(DEPDIR) m32c/$(DEPDIR) m32r/$(DEPDIR) m68hc11/$(DEPDIR) mcore/$(DEPDIR) microblaze/$(DEPDIR) mips/$(DEPDIR) mn10300/$(DEPDIR) moxie/$(DEPDIR) msp430/$(DEPDIR) or1k/$(DEPDIR) ppc/$(DEPDIR) pru/$(DEPDIR) riscv/$(DEPDIR) rl78/$(DEPDIR) rx/$(DEPDIR) sh/$(DEPDIR) testsuite/common/$(DEPDIR) v850/$(DEPDIR)
+	-rm -rf aarch64/$(DEPDIR) avr/$(DEPDIR) bfin/$(DEPDIR) bpf/$(DEPDIR) common/$(DEPDIR) cr16/$(DEPDIR) cris/$(DEPDIR) d10v/$(DEPDIR) erc32/$(DEPDIR) example-synacor/$(DEPDIR) frv/$(DEPDIR) ft32/$(DEPDIR) jrisc/$(DEPDIR) h8300/$(DEPDIR) igen/$(DEPDIR) iq2000/$(DEPDIR) lm32/$(DEPDIR) m32c/$(DEPDIR) m32r/$(DEPDIR) m68hc11/$(DEPDIR) mcore/$(DEPDIR) microblaze/$(DEPDIR) mips/$(DEPDIR) mn10300/$(DEPDIR) moxie/$(DEPDIR) msp430/$(DEPDIR) or1k/$(DEPDIR) ppc/$(DEPDIR) pru/$(DEPDIR) riscv/$(DEPDIR) rl78/$(DEPDIR) rx/$(DEPDIR) sh/$(DEPDIR) testsuite/common/$(DEPDIR) v850/$(DEPDIR)
 	-rm -f Makefile
 maintainer-clean-am: distclean-am maintainer-clean-generic
 
@@ -5247,11 +5305,15 @@ testsuite/common/bits64m63.c: testsuite/common/bits-gen$(EXEEXT) testsuite/commo
 @SIM_ENABLE_ARCH_frv_TRUE@	$(AM_V_GEN)cpu=frvbf mach=frv,fr550,fr500,fr450,fr400,tomcat,simple FLAGS="with-scache with-profile=fn with-generic-write with-parallel-only" EXTRAFILES="$(CGEN_CPU_SEM)"; $(CGEN_GEN_CPU_DECODE)
 @SIM_ENABLE_ARCH_frv_TRUE@$(srcdir)/frv/cpu.h $(srcdir)/frv/sem.c $(srcdir)/frv/model.c $(srcdir)/frv/decode.c $(srcdir)/frv/decode.h: @CGEN_MAINT@ frv/cgen-cpu-decode
 @SIM_ENABLE_ARCH_ft32_TRUE@$(ft32_libsim_a_OBJECTS) $(ft32_libsim_a_LIBADD): ft32/hw-config.h
+@SIM_ENABLE_ARCH_jrisc_TRUE@$(jrisc_libsim_a_OBJECTS) $(jrisc_libsim_a_LIBADD): jrisc/hw-config.h
 
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32/modules.o: ft32/modules.c
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc/modules.o: jrisc/modules.c
 
 @SIM_ENABLE_ARCH_ft32_TRUE@ft32/%.o: common/%.c ; $(SIM_COMPILE)
+@SIM_ENABLE_ARCH_jrisc_TRUE@jrisc/%.o: common/%.c ; $(SIM_COMPILE)
 @SIM_ENABLE_ARCH_ft32_TRUE@-@am__include@ ft32/$(DEPDIR)/*.Po
+@SIM_ENABLE_ARCH_jrisc_TRUE@-@am__include@ jrisc/$(DEPDIR)/*.Po
 @SIM_ENABLE_ARCH_h8300_TRUE@$(h8300_libsim_a_OBJECTS) $(h8300_libsim_a_LIBADD): h8300/hw-config.h
 
 @SIM_ENABLE_ARCH_h8300_TRUE@h8300/modules.o: h8300/modules.c

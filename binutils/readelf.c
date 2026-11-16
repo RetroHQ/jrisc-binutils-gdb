@@ -114,6 +114,7 @@
 #include "elf/fr30.h"
 #include "elf/frv.h"
 #include "elf/ft32.h"
+#include "elf/jrisc.h"
 #include "elf/h8.h"
 #include "elf/hppa.h"
 #include "elf/i386.h"
@@ -1294,6 +1295,7 @@ guess_is_rela (unsigned int e_machine)
     case EM_CYGNUS_D30V:
     case EM_FR30:
     case EM_FT32:
+    case EM_JRISC:
     case EM_CYGNUS_FR30:
     case EM_CYGNUS_FRV:
     case EM_H8S:
@@ -2447,6 +2449,10 @@ dump_relocations (Filedata *          filedata,
 
 	case EM_FT32:
 	  rtype = elf_ft32_reloc_type (type);
+	  break;
+
+	case EM_JRISC:
+	  rtype = elf_jrisc_reloc_type (type);
 	  break;
 
 	case EM_MCORE:
@@ -3804,6 +3810,7 @@ get_machine_name (unsigned e_machine)
     case EM_Z80:		return "Zilog Z80";
     case EM_VISIUM:		return "CDS VISIUMcore processor";
     case EM_FT32:               return "FTDI Chip FT32";
+    case EM_JRISC:              return "Atari Jaguar RISC (TOM/JERRY)";
     case EM_MOXIE:              return "Moxie";
     case EM_AMDGPU: 	 	return "AMD GPU";
       /* 230 (all reserved) */
@@ -5437,6 +5444,21 @@ get_machine_flags (Filedata * filedata, unsigned e_flags, unsigned e_machine)
 
 	case EM_BLACKFIN:
 	  out = decode_BLACKFIN_machine_flags (out, e_flags);
+	  break;
+
+	case EM_JRISC:
+	  switch (e_flags & EF_JRISC_MACH_MASK)
+	    {
+	    case EF_JRISC_MACH_GPU:
+	      out = stpcpy (out, ", TOM (GPU)");
+	      break;
+	    case EF_JRISC_MACH_DSP:
+	      out = stpcpy (out, ", JERRY (DSP)");
+	      break;
+	    default:
+	      out = stpcpy (out, ", unknown core");
+	      break;
+	    }
 	  break;
 
 	case EM_CYGNUS_FRV:
@@ -15990,6 +16012,8 @@ is_32bit_abs_reloc (Filedata * filedata, unsigned int reloc_type)
       return reloc_type == 3; /* R_FR30_32.  */
     case EM_FT32:
       return reloc_type == 1; /* R_FT32_32.  */
+    case EM_JRISC:
+      return reloc_type == 1; /* R_JRISC_32.  */
     case EM_H8S:
     case EM_H8_300:
     case EM_H8_300H:
@@ -16204,6 +16228,8 @@ is_32bit_pcrel_reloc (Filedata * filedata, unsigned int reloc_type)
     case EM_XTENSA_OLD:
     case EM_XTENSA:
       return reloc_type == 14; /* R_XTENSA_32_PCREL.  */
+    case EM_JRISC:
+      return reloc_type == 4; /* R_JRISC_32_PCREL.  */
     case EM_KVX:
       return reloc_type == 7; /* R_KVX_32_PCREL */
     default:
@@ -16346,6 +16372,8 @@ is_16bit_abs_reloc (Filedata * filedata, unsigned int reloc_type)
       return reloc_type == 3; /* R_D10V_16.  */
     case EM_FT32:
       return reloc_type == 2; /* R_FT32_16.  */
+    case EM_JRISC:
+      return reloc_type == 2; /* R_JRISC_16.  */
     case EM_H8S:
     case EM_H8_300:
     case EM_H8_300H:
@@ -16658,6 +16686,10 @@ is_none_reloc (Filedata * filedata, unsigned int reloc_type)
 
     case EM_AARCH64:
       return reloc_type == 0 || reloc_type == 256;
+    case EM_JRISC:
+      return (reloc_type == 0 /* R_JRISC_NONE.  */
+	      || (reloc_type >= 8 /* R_JRISC_RELAX.  */
+		  && reloc_type <= 12 /* R_JRISC_DIFF32.  */));
     case EM_AVR_OLD:
     case EM_AVR:
       return (reloc_type == 0 /* R_AVR_NONE.  */
