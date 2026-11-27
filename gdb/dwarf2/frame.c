@@ -28,6 +28,8 @@
 #include "gdbtypes.h"
 #include "symtab.h"
 #include "objfiles.h"
+#include "symfile.h"
+#include "minsyms.h"
 #include "regcache.h"
 #include "value.h"
 #include "record.h"
@@ -175,6 +177,8 @@ struct comp_unit
 
 static struct dwarf2_fde *dwarf2_frame_find_fde
   (CORE_ADDR *pc, dwarf2_per_objfile **out_per_objfile);
+static CORE_ADDR dwarf2_frame_overlay_pc
+  (CORE_ADDR pc, struct obj_section **osectp = nullptr);
 
 static int dwarf2_frame_adjust_regnum (struct gdbarch *gdbarch, int regnum,
 				       int eh_frame_p);
@@ -925,6 +929,10 @@ dwarf2_frame_cache (const frame_info_ptr &this_frame, void **this_cache)
   /* Allocate and initialize the frame state.  */
   struct dwarf2_frame_state fs (pc1, fde->cie);
 
+  /* Where the CFI says this frame is.  */
+  CORE_ADDR block_pc
+    = dwarf2_frame_overlay_pc (get_frame_address_in_block (this_frame));
+
   cache->addr_size = fde->cie->addr_size;
 
   /* Check for "quirks" - known bugs in producers.  */
@@ -932,9 +940,7 @@ dwarf2_frame_cache (const frame_info_ptr &this_frame, void **this_cache)
 
   /* First decode all the insns in the CIE.  */
   execute_cfa_program (fde, fde->cie->initial_instructions,
-		       fde->cie->end, gdbarch,
-		       get_frame_address_in_block (this_frame), &fs,
-		       text_offset);
+		       fde->cie->end, gdbarch, block_pc, &fs, text_offset);
 
   /* Save the initialized register set.  */
   fs.initial = fs.regs;
@@ -965,8 +971,7 @@ dwarf2_frame_cache (const frame_info_ptr &this_frame, void **this_cache)
     instr = fde->instructions;
 
   /* Then decode the insns in the FDE up to our target PC.  */
-  execute_cfa_program (fde, instr, fde->end, gdbarch,
-		       get_frame_address_in_block (this_frame), &fs,
+  execute_cfa_program (fde, instr, fde->end, gdbarch, block_pc, &fs,
 		       text_offset);
 
   try
@@ -1609,12 +1614,104 @@ set_comp_unit (struct objfile *objfile, struct comp_unit *unit)
   return dwarf2_frame_bfd_data.set (abfd, unit);
 }
 
+/* PC as an address that the CFI describes.  GDB shows frames in an
+   overlay that is not mapped at the overlay's load address, but the
+   code runs at its mapped address.  If PC is in an overlay, set *OSECTP
+   to its section.  */
+
+static CORE_ADDR
+dwarf2_frame_overlay_pc (CORE_ADDR pc, struct obj_section **osectp)
+{
+  struct obj_section *osect = find_pc_overlay (pc);
+
+  if (osectp != nullptr)
+    *osectp = osect;
+  if (osect != nullptr && pc_in_unmapped_range (pc, osect))
+    return overlay_mapped_address (pc, osect);
+  return pc;
+}
+
+/* Whether ADDR of OBJFILE is in a section whose run and load addresses
+   differ, which could be an overlay.  */
+
+static bool
+dwarf2_frame_overlay_addr_p (struct objfile *objfile, CORE_ADDR addr)
+{
+  for (obj_section &s : objfile->sections ())
+    {
+      asection *bsec = s.the_bfd_section;
+
+      if ((bfd_section_flags (bsec) & SEC_ALLOC) != 0
+	  && bfd_section_vma (bsec) != bfd_section_lma (bsec)
+	  && s.addr () <= addr && addr < s.endaddr ())
+	return true;
+    }
+  return false;
+}
+
+/* Find the FDE for PC, which is in overlay OSECT.  Overlays share
+   addresses, so several FDEs can cover PC: choose the one for the
+   function at PC in OSECT, going by its minimal symbol.  */
+
+static struct dwarf2_fde *
+dwarf2_frame_find_overlay_fde (CORE_ADDR *pc, struct obj_section *osect,
+			       dwarf2_per_objfile **out_per_objfile)
+{
+  struct objfile *objfile = osect->objfile;
+
+  comp_unit *unit = find_comp_unit (objfile);
+  if (unit == NULL)
+    {
+      dwarf2_build_frame_info (objfile);
+      unit = find_comp_unit (objfile);
+    }
+  if (unit == NULL)
+    return NULL;
+
+  CORE_ADDR offset = objfile->text_section_offset ();
+  bound_minimal_symbol msym = lookup_minimal_symbol_by_pc_section (*pc,
+								     osect);
+  struct dwarf2_fde *best = NULL;
+
+  for (struct dwarf2_fde *fde : unit->fde_table)
+    {
+      CORE_ADDR start = (CORE_ADDR) fde->initial_location + offset;
+
+      if (*pc < start || *pc >= start + fde->address_range)
+	continue;
+      bool exact = (msym.minsym != nullptr
+		    && start == msym.value_address ()
+		    && (!msym.minsym->has_size ()
+			|| fde->address_range == msym.minsym->size ()));
+      if (best == NULL || exact)
+	best = fde;
+      if (exact)
+	break;
+    }
+  if (best == NULL)
+    return NULL;
+
+  *pc = (CORE_ADDR) best->initial_location + offset;
+  if (out_per_objfile != nullptr)
+    *out_per_objfile = get_dwarf2_per_objfile (objfile);
+  return best;
+}
+
 /* Find the FDE for *PC.  Return a pointer to the FDE, and store the
    initial location associated with it into *PC.  */
 
 static struct dwarf2_fde *
 dwarf2_frame_find_fde (CORE_ADDR *pc, dwarf2_per_objfile **out_per_objfile)
 {
+  struct obj_section *osect;
+  CORE_ADDR mapped_pc = dwarf2_frame_overlay_pc (*pc, &osect);
+
+  if (osect != nullptr)
+    {
+      *pc = mapped_pc;
+      return dwarf2_frame_find_overlay_fde (pc, osect, out_per_objfile);
+    }
+
   for (objfile &objfile : current_program_space->objfiles ())
     {
       CORE_ADDR offset;
@@ -2235,8 +2332,13 @@ dwarf2_build_frame_info (struct objfile *objfile)
 	  && first_non_zero_fde->initial_location < fde->end_addr ())
 	continue;
 
+      /* Overlays share addresses: keep every FDE there, and choose
+	 between them when looking one up.  */
       if (fde_prev != NULL
-	  && fde_prev->initial_location == fde->initial_location)
+	  && fde_prev->initial_location == fde->initial_location
+	  && !dwarf2_frame_overlay_addr_p
+		(objfile, ((CORE_ADDR) fde->initial_location
+			   + objfile->text_section_offset ())))
 	continue;
 
       unit->fde_table.push_back (fde);

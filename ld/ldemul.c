@@ -35,6 +35,14 @@
 
 static ld_emulation_xfer_type *ld_emulation;
 
+bool
+ldemul_after_close (void)
+{
+  if (ld_emulation->after_close)
+    return ld_emulation->after_close ();
+  return true;
+}
+
 struct bfd_link_hash_entry *
 ldemul_find_alt_start_symbol (struct bfd_sym_chain *entry)
 {

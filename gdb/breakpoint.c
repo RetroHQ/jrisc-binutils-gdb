@@ -3659,13 +3659,16 @@ get_breakpoint_objfile_data (struct objfile *objfile)
 static void
 create_overlay_event_breakpoint (void)
 {
-  const char *const func_name = "_ovly_debug_event";
-
   for (objfile &objfile : current_program_space->objfiles ())
     {
       struct breakpoint *b;
       struct breakpoint_objfile_data *bp_objfile_data;
       CORE_ADDR addr;
+      /* The linker may have renamed the overlay manager's symbols.  */
+      std::string name
+	= (gdbarch_overlay_symbol_prefix (objfile.arch ())
+	   + "_ovly_debug_event");
+      const char *func_name = name.c_str ();
 
       bp_objfile_data = get_breakpoint_objfile_data (&objfile);
 
@@ -7950,6 +7953,29 @@ check_longjmp_breakpoint_for_call_dummy (struct thread_info *tp)
 
   for (breakpoint *b : to_delete)
     delete_breakpoint (b);
+}
+
+/* The overlay manager has just changed which overlays are mapped.
+   Software breakpoints inserted in an overlay that is now unmapped have
+   been overwritten by the overlay that replaced it: forget them, so
+   that they are inserted again when their overlay is next mapped and
+   their saved contents are not written over other code.  Breakpoints
+   in newly mapped overlays are inserted when the inferior resumes.  */
+
+static void
+overlay_event_hit ()
+{
+  if (overlay_debugging == ovly_off)
+    return;
+
+  overlay_cache_invalid = 1;
+  for (bp_location *bl : all_bp_locations ())
+    if (bl->inserted
+	&& bl->loc_type == bp_loc_software_breakpoint
+	&& bl->section != nullptr
+	&& section_is_overlay (bl->section)
+	&& !section_is_mapped (bl->section))
+      bl->inserted = 0;
 }
 
 void
@@ -12251,7 +12277,11 @@ internal_breakpoint::check_status (bpstat *bs)
       bs->print = stop_on_solib_events != 0;
     }
   else
-    bs->stop = false;
+    {
+      if (type == bp_overlay_event)
+	overlay_event_hit ();
+      bs->stop = false;
+    }
 }
 
 enum print_stop_action

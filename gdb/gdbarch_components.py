@@ -1989,6 +1989,19 @@ Refresh overlay mapped state for section OSECT.
 )
 
 Method(
+    comment="""
+The prefix of the overlay manager's symbols (_ovly_debug_event,
+_ovly_table and _novlys) in programs whose symbols the linker has
+renamed, or "" if they have their usual names.
+""",
+    type="std::string",
+    name="overlay_symbol_prefix",
+    params=[],
+    predefault="default_overlay_symbol_prefix",
+    invalid=False,
+)
+
+Method(
     type="const struct target_desc *",
     name="core_read_description",
     params=[("struct target_ops *", "target"), ("bfd *", "abfd")],

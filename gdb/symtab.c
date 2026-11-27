@@ -2736,6 +2736,24 @@ iterate_over_symbols (const struct block *block,
   return true;
 }
 
+/* See symtab.h.  */
+
+bool
+compunit_has_function_at (compunit_symtab *cust, struct objfile *objfile,
+			  struct obj_section *section, CORE_ADDR pc)
+{
+  const struct blockvector *bv = cust->blockvector ();
+
+  for (int i = GLOBAL_BLOCK; i <= STATIC_BLOCK; i++)
+    for (struct symbol *sym : block_iterator_range (bv->block (i)))
+      if (sym->loc_class () == LOC_BLOCK
+	  && sym->value_block ()->start () <= pc
+	  && pc < sym->value_block ()->end ()
+	  && matching_obj_sections (sym->obj_section (objfile), section))
+	return true;
+  return false;
+}
+
 /* Find the compunit symtab associated with PC and SECTION.
    This will read in debug info as necessary.  */
 
@@ -2785,6 +2803,13 @@ find_compunit_symtab_for_pc_sect (CORE_ADDR pc, struct obj_section *section)
 	  if (bv->map () != nullptr)
 	    {
 	      if (bv->map ()->find (pc) == nullptr)
+		continue;
+
+	      /* Overlays share addresses: the unit must have code in
+		 SECTION's overlay.  */
+	      if (section != nullptr
+		  && section_is_overlay (section)
+		  && !compunit_has_function_at (&cust, &obj_file, section, pc))
 		continue;
 
 	      return &cust;

@@ -204,6 +204,7 @@ hppa*)		 targ_archs=bfd_hppa_arch ;;
 i[3-7]86)	 targ_archs=bfd_i386_arch ;;
 ia16)		 targ_archs=bfd_i386_arch ;;
 kvx)		 targ_archs=bfd_kvx_arch ;;
+jrisc*)		 targ_archs="bfd_jrisc_arch bfd_m68k_arch" ;;
 loongarch*)	 targ_archs=bfd_loongarch_arch ;;
 m6811*|m68hc11*) targ_archs="bfd_m68hc11_arch bfd_m68hc12_arch bfd_m9s12x_arch bfd_m9s12xg_arch" ;;
 m6812*|m68hc12*) targ_archs="bfd_m68hc12_arch bfd_m68hc11_arch bfd_m9s12x_arch bfd_m9s12xg_arch" ;;
@@ -1415,6 +1416,8 @@ case "${targ}" in
 
   jrisc-*-elf* | jrisc-*-none)
     targ_defvec=jrisc_elf32_vec
+    # For Jaguar programs, linked with 68000 code.
+    targ_selvecs=m68k_elf32_vec
     ;;
 
   v850*-*-*)

@@ -2667,7 +2667,21 @@ inside_main_func (const frame_info_ptr &this_frame)
 	      (get_frame_arch (this_frame), sym_addr,
 	       current_inferior ()->top_target ()));
 
-  return sym_addr == get_frame_func (this_frame);
+  if (sym_addr != get_frame_func (this_frame))
+    return false;
+
+  /* Overlays share addresses: if main is in one, it is this frame's
+     function only while its overlay is mapped.  */
+  if (msymbol.minsym != nullptr && overlay_debugging)
+    {
+      struct obj_section *section = msymbol.obj_section ();
+
+      if (section != nullptr
+	  && section_is_overlay (section)
+	  && !section_is_mapped (section))
+	return false;
+    }
+  return true;
 }
 
 /* Test whether THIS_FRAME is inside the process entry point function.  */

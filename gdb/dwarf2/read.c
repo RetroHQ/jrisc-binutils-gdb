@@ -69,6 +69,7 @@
 #include "command.h"
 #include "cli/cli-cmds.h"
 #include "block.h"
+#include "symfile.h"
 #include "addrmap.h"
 #include "typeprint.h"
 #include "c-lang.h"
@@ -2158,6 +2159,30 @@ dwarf2_base_index_functions::find_pc_sect_compunit_symtab
 
   compunit_symtab *result = find_pc_sect_compunit_symtab_includes
     (dw2_instantiate_symtab (data, per_objfile, false), pc);
+
+  /* Overlays share addresses, and the address map has only one unit for
+     each: if that is not the one for SECTION's overlay, look at them
+     all.  */
+  if (result != nullptr
+      && section != nullptr
+      && section_is_overlay (section)
+      && !compunit_has_function_at (result, objfile, section, pc))
+    {
+      for (const dwarf2_per_cu_up &per_cu : per_bfd->all_units)
+	{
+	  if (per_cu->is_debug_types ())
+	    continue;
+
+	  compunit_symtab *cust
+	    = dw2_instantiate_symtab (per_cu.get (), per_objfile, false);
+	  if (cust == nullptr)
+	    continue;
+	  cust = find_pc_sect_compunit_symtab_includes (cust, pc);
+	  if (cust != nullptr
+	      && compunit_has_function_at (cust, objfile, section, pc))
+	    return cust;
+	}
+    }
 
   if (warn_if_readin && result == nullptr)
     warning (_("(Error: pc %s in address map, but not in symtab.)"),

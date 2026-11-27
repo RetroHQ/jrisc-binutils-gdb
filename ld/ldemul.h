@@ -117,6 +117,8 @@ extern void ldemul_new_dynsym_for_ctf
   (struct ctf_dict *, int symidx, struct elf_internal_sym *);
 extern bool ldemul_print_symbol
   (struct bfd_link_hash_entry *hash_entry, void *ptr);
+extern bool ldemul_after_close
+  (void);
 extern struct bfd_link_hash_entry * ldemul_find_alt_start_symbol
   (struct bfd_sym_chain *);
 
@@ -264,6 +266,11 @@ typedef struct ld_emulation_xfer_struct {
      Allows emulations to try variations of the name.  */
   struct bfd_link_hash_entry * (*find_alt_start_symbol)
     (struct bfd_sym_chain *entry);
+
+  /* Called after the output file has been written and closed, to turn
+     it into something else.  Returns false, having reported the error,
+     if that fails.  */
+  bool (*after_close) (void);
 
 } ld_emulation_xfer_type;
 

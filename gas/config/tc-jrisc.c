@@ -49,6 +49,14 @@ static bool jrisc_relax;
 static bool warn_hazards = true;
 static bool auto_nop;
 
+/* What to do about a pipeline hazard (see check_pipeline).  */
+static enum
+{
+  PIPELINE_ERROR,
+  PIPELINE_WARN,
+  PIPELINE_IGNORE
+} pipeline_hazards = PIPELINE_ERROR;
+
 static htab_t opcode_hash;
 static htab_t equr_hash;
 
@@ -607,11 +615,255 @@ get_cond (struct operand *op)
   return op->exp.X_add_number;
 }
 
+/* Pipeline hazards from Atari's TOM and JERRY bug lists that the
+   pipeline does not wait out:
+
+   - TOM bug 2: an indexed store (opcodes 49, 50, 60 and 61) does not
+     wait for its data register, and stores the old value of a register
+     that a divide is still to write, unless its offset field names the
+     register (the offset in words, or the index register), which the
+     netlist compares as a register number.  Loads are interlocked.
+   - TOM bug 13: an instruction that writes a register without reading
+     it does not wait for a load from main RAM, or a divide, still to
+     write the same register; the late write wins.  Loads based on r14
+     or r15 are taken to be from local RAM, which finish in time.
+   - TOM bug 25: consecutive divides fail.  A DIV must not be issued
+     while the previous one's quotient is unread.
+
+   A divide is taken to be over after JRISC_DIV_HAZARD_INSNS
+   instructions, a load when its register is read or written.  Reading
+   the register (MOVE Rn,Rn, say) waits for it.  This follows straight
+   line code only: a label does not end it, since it can be fallen into,
+   but data, alignment, a section change or the delay slot of an
+   unconditional jump does.  GCC avoids the same sequences across
+   branches and calls too (gcc/config/jrisc/jrisc.cc, jrisc_hazards).  */
+
+#define JRISC_DIV_HAZARD_INSNS 18
+
+static struct
+{
+  fragS *frag;			/* Where the previous instruction ended.  */
+  addressT end;
+  segT seg;
+  unsigned int load;		/* Registers a load may still write.  */
+  int div_reg;			/* The register the divider may still
+				   write, or -1.  */
+  int div_age;			/* Instructions since that DIV.  */
+  bool jumped;			/* The previous instruction was an
+				   unconditional jump.  */
+} pipe_state = { NULL, 0, NULL, 0, -1, 0, false };
+
+static void ATTRIBUTE_PRINTF_1
+pipeline_hazard (const char *fmt, ...)
+{
+  va_list args;
+  char buf[256];
+
+  if (pipeline_hazards == PIPELINE_IGNORE)
+    return;
+  va_start (args, fmt);
+  vsnprintf (buf, sizeof buf, fmt, args);
+  va_end (args);
+  if (pipeline_hazards == PIPELINE_ERROR)
+    as_bad ("%s", buf);
+  else
+    as_warn ("%s", buf);
+}
+
+/* Is the condition operand OP the constant `t'?  */
+
+static bool
+always_cond_p (const struct operand *op)
+{
+  return op->exp.X_op == O_constant && op->exp.X_add_number == 0;
+}
+
+/* Check OP, with operands OPS[0..N-1], against what the instructions
+   before it leave pending, and note what it leaves.  */
+
+static void
+check_pipeline (const struct jrisc_opcode *op, struct operand *ops, int n)
+{
+  unsigned int reads = 0, writes = 0;
+  int data = -1, field = -1;
+  bool load = false;
+  bool div = false;
+  bool jump = false;
+
+  if (pipe_state.frag != frag_now
+      || pipe_state.end != frag_now_fix ()
+      || pipe_state.seg != now_seg)
+    {
+      pipe_state.load = 0;
+      pipe_state.div_reg = -1;
+    }
+
+#define R(r) (1u << (r))
+  switch (op->format)
+    {
+    case JRISC_FMT_NONE:
+      break;
+
+    case JRISC_FMT_RD:
+      writes = R (ops[0].reg);
+      if (op->opcode != 19)		/* RESMAC writes it only.  */
+	reads = R (ops[0].reg);
+      break;
+
+    case JRISC_FMT_RS_RD:
+      {
+	int rs = ops[0].reg, rd = ops[1].reg;
+	switch (op->opcode)
+	  {
+	  case 34:			/* MOVE */
+	  case 55:			/* MTOI */
+	  case 56:			/* NORMI */
+	    reads = R (rs);
+	    writes = R (rd);
+	    break;
+	  case 36:			/* MOVETA: RD is in the other bank.  */
+	    reads = R (rs);
+	    break;
+	  case 37:			/* MOVEFA: RS is in the other bank.  */
+	    writes = R (rd);
+	    break;
+	  case 18:			/* IMULTN */
+	  case 20:			/* IMACN */
+	  case 30:			/* CMP */
+	  case 54:			/* MMULT: not tracked.  */
+	    reads = R (rs) | R (rd);
+	    break;
+	  default:
+	    reads = R (rs) | R (rd);
+	    writes = R (rd);
+	    div = op->opcode == 21;
+	    break;
+	  }
+      }
+      break;
+
+    case JRISC_FMT_IMM_RD:
+      if (op->opcode == 35)		/* MOVEQ */
+	writes = R (ops[1].reg);
+      else if (op->opcode == 13 || op->opcode == 31)	/* BTST, CMPQ */
+	reads = R (ops[1].reg);
+      else
+	reads = writes = R (ops[1].reg);
+      break;
+
+    case JRISC_FMT_MOVEI:
+      writes = R (ops[1].reg);
+      break;
+
+    case JRISC_FMT_PC_RD:
+      writes = R (ops[1].reg);
+      break;
+
+    case JRISC_FMT_LOAD:
+      reads = R (ops[0].reg);
+      writes = R (ops[1].reg);
+      load = ops[0].reg != 14 && ops[0].reg != 15;
+      break;
+
+    case JRISC_FMT_LOAD_IDX_IMM:
+      reads = R (op->reg1);
+      writes = R (ops[1].reg);
+      break;
+
+    case JRISC_FMT_LOAD_IDX_REG:
+      reads = R (op->reg1) | R (ops[0].reg);
+      writes = R (ops[1].reg);
+      break;
+
+    case JRISC_FMT_STORE:
+      reads = R (ops[0].reg) | R (ops[1].reg);
+      break;
+
+    case JRISC_FMT_STORE_IDX_IMM:
+      reads = R (ops[0].reg) | R (op->reg1);
+      data = ops[0].reg;
+      if (is_constant (&ops[1].exp))
+	field = ops[1].exp.X_add_number & 31;
+      break;
+
+    case JRISC_FMT_STORE_IDX_REG:
+      reads = R (ops[0].reg) | R (op->reg1) | R (ops[1].reg);
+      data = ops[0].reg;
+      field = ops[1].reg;
+      break;
+
+    case JRISC_FMT_JUMP:
+      reads = R (n == 1 ? ops[0].reg : ops[1].reg);
+      jump = n == 1 || always_cond_p (&ops[0]);
+      break;
+
+    case JRISC_FMT_JR:
+      jump = n == 1 || always_cond_p (&ops[0]);
+      break;
+    }
+
+  int dreg = pipe_state.div_reg;
+  unsigned int late = writes & ~reads;
+
+  if (data >= 0 && data == dreg && field != data)
+    pipeline_hazard (_("indexed store of r%d, which a divide is still to "
+		       "write, stores its old value (TOM bug 2); wait for "
+		       "it first with `move r%d,r%d'"), data, data, data);
+  for (int r = 0; r < 32; r++)
+    if (late & R (r) & pipe_state.load)
+      pipeline_hazard (_("`%s' writes r%d while a load from main RAM into "
+			 "it is pending, and the load's write wins (TOM "
+			 "bug 13); wait for it first with `move r%d,r%d'"),
+		       op->name, r, r, r);
+    else if ((late & R (r)) && r == dreg)
+      pipeline_hazard (_("`%s' writes r%d while a divide into it is in "
+			 "progress, and the divide's write wins; wait for "
+			 "it first with `move r%d,r%d'"), op->name, r, r, r);
+  if (div && dreg >= 0 && !(reads & R (dreg)))
+    pipeline_hazard (_("divide while the previous one's quotient (r%d) is "
+		       "unread (TOM bug 25: consecutive divides fail); wait "
+		       "for it first with `move r%d,r%d'"), dreg, dreg, dreg);
+
+  pipe_state.load &= ~(reads | writes);
+  if (dreg >= 0 && ((reads | writes) & R (dreg)))
+    pipe_state.div_reg = -1;
+  if (++pipe_state.div_age >= JRISC_DIV_HAZARD_INSNS)
+    pipe_state.div_reg = -1;
+  if (load)
+    pipe_state.load |= writes;
+  if (div)
+    {
+      pipe_state.div_reg = ops[1].reg;
+      pipe_state.div_age = 0;
+    }
+#undef R
+
+  /* Past the delay slot of an unconditional jump, the code is reached
+     from elsewhere.  */
+  if (pipe_state.jumped)
+    {
+      pipe_state.load = 0;
+      pipe_state.div_reg = -1;
+    }
+  pipe_state.jumped = jump;
+}
+
+/* Note where the instruction just emitted ended.  */
+
+static void
+note_pipeline_end (void)
+{
+  pipe_state.frag = frag_now;
+  pipe_state.end = frag_now_fix ();
+  pipe_state.seg = now_seg;
+}
+
 static void
 emit_insn (const struct jrisc_opcode *op, struct operand *ops, int n)
 {
   unsigned int insn = JRISC_INSN (op->opcode, 0, 0);
 
+  check_pipeline (op, ops, n);
   check_hazards (op);
   dwarf2_emit_insn (0);
 
@@ -696,6 +948,7 @@ emit_insn (const struct jrisc_opcode *op, struct operand *ops, int n)
     }
 
   note_insn (op);
+  note_pipeline_end ();
 }
 
 void
@@ -1179,7 +1432,8 @@ enum
   OPTION_AUTO_NOP,
   OPTION_NO_AUTO_NOP,
   OPTION_WARN_HAZARDS,
-  OPTION_NO_WARN_HAZARDS
+  OPTION_NO_WARN_HAZARDS,
+  OPTION_PIPELINE_HAZARDS
 };
 
 const struct option md_longopts[] =
@@ -1194,6 +1448,7 @@ const struct option md_longopts[] =
   { "mno-auto-nop", no_argument, NULL, OPTION_NO_AUTO_NOP },
   { "warn-hazards", no_argument, NULL, OPTION_WARN_HAZARDS },
   { "no-warn-hazards", no_argument, NULL, OPTION_NO_WARN_HAZARDS },
+  { "mpipeline-hazards", required_argument, NULL, OPTION_PIPELINE_HAZARDS },
   { NULL, no_argument, NULL, 0 }
 };
 const size_t md_longopts_size = sizeof (md_longopts);
@@ -1241,6 +1496,20 @@ md_parse_option (int c, const char *arg)
     case OPTION_NO_WARN_HAZARDS:
       warn_hazards = false;
       break;
+    case OPTION_PIPELINE_HAZARDS:
+      if (strcmp (arg, "error") == 0)
+	pipeline_hazards = PIPELINE_ERROR;
+      else if (strcmp (arg, "warn") == 0)
+	pipeline_hazards = PIPELINE_WARN;
+      else if (strcmp (arg, "ignore") == 0)
+	pipeline_hazards = PIPELINE_IGNORE;
+      else
+	{
+	  as_bad (_("unknown -mpipeline-hazards value `%s'; use error, warn "
+		    "or ignore"), arg);
+	  return 0;
+	}
+      break;
     default:
       return 0;
     }
@@ -1259,5 +1528,8 @@ Atari Jaguar RISC options:\n\
                           and emit relocations for linker relaxation\n\
   -mauto-nop              insert a nop rather than place a jump or movei\n\
                           in a delay slot\n\
-  --no-warn-hazards       do not warn about pipeline hazards\n"));
+  --no-warn-hazards       do not warn about delay slot hazards\n\
+  -mpipeline-hazards=error|warn|ignore\n\
+                          what to do about a divide or load that a later\n\
+                          instruction does not wait for [default: error]\n"));
 }

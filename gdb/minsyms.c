@@ -759,7 +759,14 @@ lookup_minimal_symbol_by_pc_section (CORE_ADDR pc_in, struct obj_section *sectio
     {
       section = find_pc_section (pc_in);
       if (section == NULL)
-	return {};
+	{
+	  /* An address in an unmapped overlay stands for the code that
+	     runs at the corresponding address in its overlay region.  */
+	  section = find_pc_overlay (pc_in);
+	  if (section == NULL || !pc_in_unmapped_range (pc_in, section))
+	    return {};
+	  pc_in = overlay_mapped_address (pc_in, section);
+	}
     }
 
   minimal_symbol_type want_type = msym_prefer_to_msym_type (prefer);

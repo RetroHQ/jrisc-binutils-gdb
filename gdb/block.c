@@ -118,6 +118,20 @@ block::inlined_p () const
   return function () != nullptr && function ()->is_inlined ();
 }
 
+/* Whether block B is part of a function in overlay SECTION of
+   OBJFILE.  */
+
+static bool
+block_in_section_p (const struct block *b, struct obj_section *section,
+		    struct objfile *objfile)
+{
+  struct symbol *function = b->containing_function ();
+
+  return (function != nullptr
+	  && matching_obj_sections (function->obj_section (objfile),
+				    section));
+}
+
 /* Return the blockvector immediately containing the innermost lexical
    block containing the specified pc value and section, or 0 if there
    is none.  PBLOCK is a pointer to the block.  If PBLOCK is NULL, we
@@ -145,6 +159,28 @@ blockvector_for_pc_sect (CORE_ADDR pc, struct obj_section *section,
   b = bl->lookup (pc);
   if (b == NULL)
     return NULL;
+
+  /* Overlays share addresses, so several blocks can contain PC: find
+     the one in SECTION's overlay.  */
+  if (section != NULL
+      && section_is_overlay (section)
+      && !block_in_section_p (b, section, cust->objfile ()))
+    {
+      const struct block *best = NULL;
+
+      for (int i = FIRST_LOCAL_BLOCK; i < bl->num_blocks (); i++)
+	{
+	  const struct block *c = bl->block (i);
+
+	  if (c->start () <= pc && pc < c->end ()
+	      && block_in_section_p (c, section, cust->objfile ())
+	      && (best == NULL
+		  || c->end () - c->start () < best->end () - best->start ()))
+	    best = c;
+	}
+      if (best != NULL)
+	b = best;
+    }
 
   if (pblock)
     *pblock = b;

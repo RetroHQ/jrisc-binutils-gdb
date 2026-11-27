@@ -1,0 +1,6 @@
+#...
+Contents of section \.data:
+#...
+ 58b0 00000002 00f030f8 00000bcc 000040f8  .*
+ 58c0 00000000 00f030f8 00000bcc 00004cc4  .*
+#pass

@@ -31,6 +31,63 @@
 static bool
 elf_m68k_discard_copies (struct elf_link_hash_entry *, void *);
 
+/* Exchange the two 16-bit halves of the 32-bit value X.  rmac's
+   R_68K_32_SWAPPED and R_68K_PC32_SWAPPED relocations hold the constant
+   of an Atari Jaguar GPU or DSP MOVEI instruction, which the hardware
+   expects with its halves exchanged.  The field and the RELA addend are
+   both stored that way.  */
+
+static bfd_vma
+elf_m68k_swap_halves (bfd_vma x)
+{
+  x &= 0xffffffff;
+  return ((x & 0xffff) << 16) | (x >> 16);
+}
+
+/* The special_function of the swapped relocations, for links and tools
+   that use bfd_perform_relocation rather than relocate_section.  */
+
+static bfd_reloc_status_type
+elf_m68k_swapped_reloc (bfd *abfd, arelent *reloc_entry, asymbol *symbol,
+			void *data, asection *input_section,
+			bfd *output_bfd, char **error_message ATTRIBUTE_UNUSED)
+{
+  reloc_howto_type *howto = reloc_entry->howto;
+  bfd_size_type octets = reloc_entry->address;
+  bfd_vma value;
+
+  if (output_bfd != NULL)
+    {
+      /* A relocatable link: the relocation is kept, but a section
+	 symbol's offset in its output section joins the addend, which
+	 is stored swapped.  */
+      if ((symbol->flags & BSF_SECTION_SYM) != 0)
+	reloc_entry->addend
+	  = elf_m68k_swap_halves (elf_m68k_swap_halves (reloc_entry->addend)
+				  + symbol->section->output_offset);
+      reloc_entry->address += input_section->output_offset;
+      return bfd_reloc_ok;
+    }
+
+  if (!bfd_reloc_offset_in_range (howto, abfd, input_section, octets))
+    return bfd_reloc_outofrange;
+
+  if (bfd_is_und_section (symbol->section)
+      && (symbol->flags & BSF_WEAK) == 0)
+    return bfd_reloc_undefined;
+
+  value = (bfd_is_com_section (symbol->section) ? 0 : symbol->value)
+	  + symbol->section->output_section->vma
+	  + symbol->section->output_offset
+	  + elf_m68k_swap_halves (reloc_entry->addend);
+  if (howto->pc_relative)
+    value -= (input_section->output_section->vma
+	      + input_section->output_offset + octets);
+
+  bfd_put_32 (abfd, elf_m68k_swap_halves (value), (bfd_byte *) data + octets);
+  return bfd_reloc_ok;
+}
+
 static reloc_howto_type howto_table[] =
 {
   HOWTO(R_68K_NONE,	  0, 0, 0, false,0, complain_overflow_dont,	bfd_elf_generic_reloc, "R_68K_NONE",	  false, 0, 0x00000000,false),
@@ -341,6 +398,37 @@ static reloc_howto_type howto_table[] =
 	 0,			/* src_mask */
 	 0xffffffff,		/* dst_mask */
 	 false),		/* pcrel_offset */
+
+  /* rmac's relocations for Atari Jaguar GPU/DSP MOVEI constants: S + A
+     and S + A - P with the value, and the addend, stored with their
+     16-bit halves exchanged.  */
+  HOWTO (R_68K_32_SWAPPED,	/* type */
+	 0,			/* rightshift */
+	 4,			/* size */
+	 32,			/* bitsize */
+	 false,			/* pc_relative */
+	 0,			/* bitpos */
+	 complain_overflow_dont, /* complain_on_overflow */
+	 elf_m68k_swapped_reloc, /* special_function */
+	 "R_68K_32_SWAPPED",	/* name */
+	 false,			/* partial_inplace */
+	 0,			/* src_mask */
+	 0xffffffff,		/* dst_mask */
+	 false),		/* pcrel_offset */
+
+  HOWTO (R_68K_PC32_SWAPPED,	/* type */
+	 0,			/* rightshift */
+	 4,			/* size */
+	 32,			/* bitsize */
+	 true,			/* pc_relative */
+	 0,			/* bitpos */
+	 complain_overflow_dont, /* complain_on_overflow */
+	 elf_m68k_swapped_reloc, /* special_function */
+	 "R_68K_PC32_SWAPPED",	/* name */
+	 false,			/* partial_inplace */
+	 0,			/* src_mask */
+	 0xffffffff,		/* dst_mask */
+	 true),			/* pcrel_offset */
 };
 
 static bool
@@ -2881,6 +2969,21 @@ elf_m68k_check_relocs (bfd *abfd,
 	    return false;
 	  break;
 
+	case R_68K_32_SWAPPED:
+	case R_68K_PC32_SWAPPED:
+	  /* Jaguar GPU/DSP code is linked at absolute addresses.  */
+	  if (bfd_link_pic (info) && (sec->flags & SEC_ALLOC) != 0)
+	    {
+	      _bfd_error_handler
+		/* xgettext:c-format */
+		(_("%pB: %s relocation cannot be used when making a shared "
+		   "object or position-independent executable"),
+		 abfd, howto_table[ELF32_R_TYPE (rel->r_info)].name);
+	      bfd_set_error (bfd_error_bad_value);
+	      return false;
+	    }
+	  break;
+
 	default:
 	  break;
 	}
@@ -3503,7 +3606,25 @@ elf_m68k_relocate_section (bfd *output_bfd,
 					 howto, 0, contents);
 
       if (bfd_link_relocatable (info))
-	continue;
+	{
+	  /* elf_link_input_bfd adds the section's offset in its output
+	     section to the addend of a relocation against a section
+	     symbol.  The swapped relocations store the addend swapped, so
+	     adjust it so that the addition gives the swapped sum.  */
+	  if ((r_type == R_68K_32_SWAPPED || r_type == R_68K_PC32_SWAPPED)
+	      && sym != NULL
+	      && ELF_ST_TYPE (sym->st_info) == STT_SECTION
+	      && sec != NULL)
+	    {
+	      bfd_vma off = sec->output_offset;
+
+	      rel->r_addend
+		= (elf_m68k_swap_halves (elf_m68k_swap_halves (rel->r_addend)
+					 + off)
+		   - off);
+	    }
+	  continue;
+	}
 
       resolved_to_zero = (h != NULL
 			  && UNDEFWEAK_NO_DYNAMIC_RELOC (info, h));
@@ -3976,9 +4097,24 @@ elf_m68k_relocate_section (bfd *output_bfd,
 	    }
 	}
 
-      r = _bfd_final_link_relocate (howto, input_bfd, input_section,
-				    contents, rel->r_offset,
-				    relocation, rel->r_addend);
+      if (r_type == R_68K_32_SWAPPED || r_type == R_68K_PC32_SWAPPED)
+	{
+	  r = _bfd_final_link_relocate (howto, input_bfd, input_section,
+					contents, rel->r_offset, relocation,
+					elf_m68k_swap_halves (rel->r_addend));
+	  if (r == bfd_reloc_ok)
+	    {
+	      bfd_byte *loc = contents + rel->r_offset;
+
+	      bfd_put_32 (input_bfd,
+			  elf_m68k_swap_halves (bfd_get_32 (input_bfd, loc)),
+			  loc);
+	    }
+	}
+      else
+	r = _bfd_final_link_relocate (howto, input_bfd, input_section,
+				      contents, rel->r_offset,
+				      relocation, rel->r_addend);
 
       if (r != bfd_reloc_ok)
 	{

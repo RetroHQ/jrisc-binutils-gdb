@@ -48,12 +48,15 @@
 #include "objfiles.h"
 #include "osabi.h"
 #include "regcache.h"
+#include "symfile.h"
 #include "reggroups.h"
 #include "symtab.h"
 #include "target.h"
 #include "target-descriptions.h"
 #include "trad-frame.h"
 #include "value.h"
+#include "cli/cli-cmds.h"
+#include "command.h"
 
 #include "opcode/jrisc.h"
 #include "jrisc-tdep.h"
@@ -401,6 +404,21 @@ jrisc_frame_cache (const frame_info_ptr &this_frame, void **this_cache)
 
   pc = get_frame_address_in_block (this_frame);
   cache->func = get_frame_func (this_frame);
+
+  /* A frame in an overlay that is not mapped has its PC at the load
+     address, but the function's start may be given at the run
+     address, where another overlay's code is now: analyze the code at
+     the load address.  */
+  if (cache->func != 0 && overlay_debugging)
+    {
+      struct obj_section *osect = find_pc_overlay (pc);
+
+      if (osect != nullptr
+	  && pc_in_unmapped_range (pc, osect)
+	  && pc_in_mapped_range (cache->func, osect))
+	cache->func = overlay_unmapped_address (cache->func, osect);
+    }
+
   if (cache->func != 0)
     jrisc_analyze_prologue (gdbarch, cache->func, pc, &p);
 
@@ -459,6 +477,121 @@ static const struct frame_unwind_legacy jrisc_frame_unwind (
   default_frame_sniffer
 );
 
+/* Code overlays.  A function called through the linker's overlay
+   manager from an overlay region returns to __ovly_return + 2, which
+   pops the real return address and the caller's overlay (the address
+   of its _ovly_table entry: vma, size, lma, mapped) from the main RAM
+   stack (r27),
+   reloads that overlay and returns.  Unwind such a frame by doing the
+   same.  If the caller's overlay is not mapped at the moment, its PC is
+   given as the corresponding load address, which is how GDB refers to
+   code in unmapped overlays.  */
+
+static bool
+jrisc_ovly_return_p (CORE_ADDR pc)
+{
+  bound_minimal_symbol msym = lookup_minimal_symbol_by_pc (pc);
+  static const char name[] = "__ovly_return";
+  size_t len;
+
+  if (msym.minsym == nullptr)
+    return false;
+  /* In a Jaguar program, with the prefix of the core's symbols:
+     gpu___ovly_return, for example.  */
+  len = strlen (msym.minsym->linkage_name ());
+  return (len >= sizeof name - 1
+	  && strcmp (msym.minsym->linkage_name () + len - (sizeof name - 1),
+		     name) == 0
+	  && pc == msym.value_address () + 2);
+}
+
+static int
+jrisc_ovly_return_sniffer (const struct frame_unwind *self,
+			   const frame_info_ptr &this_frame, void **this_cache)
+{
+  return jrisc_ovly_return_p (get_frame_pc (this_frame));
+}
+
+static void
+jrisc_ovly_return_this_id (const frame_info_ptr &this_frame,
+			   void **this_cache, struct frame_id *this_id)
+{
+  *this_id = frame_id_build (get_frame_register_unsigned (this_frame,
+							 JRISC_SP_REGNUM),
+			     get_frame_pc (this_frame));
+}
+
+static struct value *
+jrisc_ovly_return_prev_register (const frame_info_ptr &this_frame,
+				 void **this_cache, int regnum)
+{
+  struct gdbarch *gdbarch = get_frame_arch (this_frame);
+  enum bfd_endian byte_order = gdbarch_byte_order (gdbarch);
+  CORE_ADDR dram_sp
+    = get_frame_register_unsigned (this_frame, JRISC_DRAM_SP_REGNUM);
+
+  if (regnum == JRISC_PC_REGNUM)
+    {
+      CORE_ADDR pc = read_memory_unsigned_integer (dram_sp, 4, byte_order);
+      CORE_ADDR entry = read_memory_unsigned_integer (dram_sp + 4, 4,
+						      byte_order);
+
+      if (entry != 0)
+	{
+	  gdb_byte buf[16];
+	  CORE_ADDR vma, size, lma;
+
+	  read_memory (entry, buf, sizeof (buf));
+	  vma = extract_unsigned_integer (buf, 4, byte_order);
+	  size = extract_unsigned_integer (buf + 4, 4, byte_order);
+	  lma = extract_unsigned_integer (buf + 8, 4, byte_order);
+	  if (extract_unsigned_integer (buf + 12, 4, byte_order) == 0
+	      && pc >= vma && pc < vma + size)
+	    pc = pc - vma + lma;
+	}
+      return frame_unwind_got_constant (this_frame, regnum, pc);
+    }
+  if (regnum == JRISC_DRAM_SP_REGNUM)
+    return frame_unwind_got_constant (this_frame, regnum, dram_sp + 8);
+  return frame_unwind_got_register (this_frame, regnum, regnum);
+}
+
+/* The PC of the caller of NEXT_FRAME.  A frame in an overlay that is
+   not mapped is shown at the overlay's load address.  A direct call to
+   it came from the same overlay (calls between overlays return through
+   __ovly_return), so a return address in the overlay's run addresses
+   is turned into a load address too.  */
+
+static CORE_ADDR
+jrisc_unwind_pc (struct gdbarch *gdbarch, const frame_info_ptr &next_frame)
+{
+  CORE_ADDR pc = frame_unwind_register_unsigned (next_frame,
+						 JRISC_PC_REGNUM);
+
+  if (overlay_debugging && get_frame_type (next_frame) == NORMAL_FRAME)
+    {
+      CORE_ADDR callee_pc = get_frame_pc (next_frame);
+      struct obj_section *osect = find_pc_overlay (callee_pc);
+
+      if (osect != nullptr
+	  && pc_in_unmapped_range (callee_pc, osect)
+	  && pc_in_mapped_range (pc, osect))
+	pc = overlay_unmapped_address (pc, osect);
+    }
+  return pc;
+}
+
+static const struct frame_unwind_legacy jrisc_ovly_return_unwind (
+  "jrisc overlay return",
+  NORMAL_FRAME,
+  FRAME_UNWIND_ARCH,
+  default_frame_unwind_stop_reason,
+  jrisc_ovly_return_this_id,
+  jrisc_ovly_return_prev_register,
+  NULL,
+  jrisc_ovly_return_sniffer
+);
+
 static CORE_ADDR
 jrisc_frame_base_address (const frame_info_ptr &this_frame, void **this_cache)
 {
@@ -487,6 +620,70 @@ jrisc_dwarf2_frame_init_reg (struct gdbarch *gdbarch, int regnum,
 }
 
 /* Architecture initialization.  */
+
+/* Jaguar programs: a 68000 program linked with GPU and DSP programs,
+   whose symbols the linker has renamed with a prefix: "gpu_" or
+   "dsp_", or the one given with --jaguar-prefix, which is set with
+   "set jrisc jaguar-prefix".  */
+
+static std::string jaguar_prefix;
+static cmd_list_element *set_jrisc_list, *show_jrisc_list;
+
+/* The prefix of the overlay manager's symbols: none in a program for
+   one core, else that of the core's symbols.  */
+
+static std::string
+jrisc_overlay_symbol_prefix (struct gdbarch *gdbarch)
+{
+  jrisc_gdbarch_tdep *tdep = gdbarch_tdep<jrisc_gdbarch_tdep> (gdbarch);
+  std::string prefix = (!jaguar_prefix.empty () ? jaguar_prefix
+			: tdep->dsp ? "dsp_" : "gpu_");
+  std::string image = "__" + prefix + "image_dest";
+
+  /* A Jaguar program has the core's image.  */
+  if (lookup_minimal_symbol (current_program_space, image.c_str ()).minsym
+      == nullptr)
+    return "";
+  return prefix;
+}
+
+/* The linker's overlay manager keeps _ovly_table in the format of GDB's
+   simple overlay manager.  Other sections loaded somewhere other than
+   where they run, in a Jaguar program, are copied there before the
+   core starts and stay there: the cores' images, and the data of a
+   cartridge.  The other core's overlays, which are not in the table,
+   are never mapped as far as this core is concerned.  */
+
+static void
+jrisc_overlay_update (struct obj_section *osect)
+{
+  std::string table
+    = (gdbarch_overlay_symbol_prefix (current_inferior ()->arch ())
+       + "_ovly_table");
+
+  for (objfile &objfile : current_program_space->objfiles ())
+    for (obj_section &sect : objfile.sections ())
+      if (section_is_overlay (&sect))
+	sect.ovly_mapped
+	  = !startswith (bfd_section_name (sect.the_bfd_section),
+			 ".jaguar.ovly.");
+  if (lookup_minimal_symbol (current_program_space, table.c_str ()).minsym
+      != nullptr)
+    simple_overlay_update (nullptr);
+}
+
+static void
+show_jaguar_prefix (struct ui_file *file, int from_tty,
+		    struct cmd_list_element *c, const char *value)
+{
+  if (*value == '\0')
+    gdb_printf (file, _("The prefix of the core's symbols in a Jaguar "
+			"program is that of the architecture: "
+			"\"gpu_\" or \"dsp_\".\n"));
+  else
+    gdb_printf (file, _("The prefix of the core's symbols in a Jaguar "
+			"program is \"%s\".\n"), value);
+}
 
 static struct gdbarch *
 jrisc_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
@@ -618,6 +815,11 @@ jrisc_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
 					jrisc_memory_remove_breakpoint);
   set_gdbarch_skip_prologue (gdbarch, jrisc_skip_prologue);
 
+  /* Overlays, also in Jaguar programs.  */
+  set_gdbarch_overlay_update (gdbarch, jrisc_overlay_update);
+  set_gdbarch_overlay_symbol_prefix (gdbarch, jrisc_overlay_symbol_prefix);
+  set_gdbarch_unwind_pc (gdbarch, jrisc_unwind_pc);
+
   /* Stack and frames.  */
   set_gdbarch_inner_than (gdbarch, core_addr_lessthan);
   set_gdbarch_frame_align (gdbarch, jrisc_frame_align);
@@ -626,6 +828,7 @@ jrisc_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
   gdbarch_init_osabi (info, gdbarch);
 
   dwarf2_frame_set_init_reg (gdbarch, jrisc_dwarf2_frame_init_reg);
+  frame_unwind_append_unwinder (gdbarch, &jrisc_ovly_return_unwind);
   dwarf2_append_unwinders (gdbarch);
   frame_unwind_append_unwinder (gdbarch, &jrisc_frame_unwind);
   frame_base_set_default (gdbarch, &jrisc_frame_base);
@@ -639,4 +842,20 @@ INIT_GDB_FILE (jrisc_tdep)
 
   initialize_tdesc_jrisc_gpu ();
   initialize_tdesc_jrisc_dsp ();
+
+  add_setshow_prefix_cmd ("jrisc", no_class,
+			  _("Jaguar RISC specific commands."),
+			  _("Jaguar RISC specific commands."),
+			  &set_jrisc_list, &show_jrisc_list,
+			  &setlist, &showlist);
+  add_setshow_string_noescape_cmd ("jaguar-prefix", class_support,
+				   &jaguar_prefix, _("\
+Set the prefix of the core's symbols in a Jaguar program."), _("\
+Show the prefix of the core's symbols in a Jaguar program."), _("\
+In a Jaguar program, the linker renames the GPU's and DSP's global\n\
+symbols with a prefix: \"gpu_\" or \"dsp_\" (the default, chosen by the\n\
+architecture), or the one given to its --jaguar-prefix option.  GDB\n\
+finds the overlay manager's symbols with it."),
+				   nullptr, show_jaguar_prefix,
+				   &set_jrisc_list, &show_jrisc_list);
 }

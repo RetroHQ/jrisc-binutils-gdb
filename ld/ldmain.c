@@ -1046,6 +1046,10 @@ main (int argc, char **argv)
 
       link_info.output_bfd = NULL;
 
+      /* ld_cleanup removes the output if this fails.  */
+      if (!ldemul_after_close ())
+	xexit (1);
+
       /* If the --force-exe-suffix is enabled, and we're making an
 	 executable file and it doesn't end in .exe, copy it to one
 	 which does.  */

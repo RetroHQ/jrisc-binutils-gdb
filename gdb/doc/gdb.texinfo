@@ -26564,7 +26564,46 @@ the registers of bank 0 and bank 1 regardless of which is active.
 @value{GDBN} assumes the calling convention used by GCC, in which
 @code{r15} is the stack pointer, @code{r14} the frame pointer and
 @code{r29} the return address, with arguments in @code{r0} to
-@code{r5} and the return value in @code{r0}.
+@code{r5} and the return value in @code{r0}.  The stack is in local
+RAM; @code{r27} points to a second stack in main RAM, which holds the
+locals that cannot be in local RAM, and which @value{GDBN} unwinds
+using the call frame information that GCC emits.  @code{r30} and
+@code{r31} are left to interrupt handlers.
+
+@cindex overlays, Jaguar RISC
+Programs too big for local RAM are split into overlays by the linker
+(@pxref{Overlays}).  Use @code{overlay auto} to have @value{GDBN} read
+the overlay manager's table; breakpoints, symbol lookup and backtraces
+then work in overlays, including through the overlay manager's return
+path, and frames in overlays that are not mapped are shown at their
+load addresses.
+
+@cindex Jaguar programs, debugging
+A Jaguar program, in which the linker has linked the GPU and DSP
+programs with the 68000 code (@pxref{Jaguar RISC,,,ld,Using ld}), is a
+68000 ELF file; it holds the debugging information for both
+processors.  To debug the code of one of them, choose its architecture
+before @value{GDBN} reads the file, for example with
+@samp{gdb -iex "set architecture jrisc:gpu" program}, and with the
+simulator run that processor's part of the program with the simulator's
+@option{--jaguar-core} option.  The linker renames each processor's
+global symbols with a prefix, @samp{gpu_} or @samp{dsp_}; @value{GDBN}
+finds that processor's overlay table with it, and treats the other
+processor's overlays as never mapped.  The debugging information keeps
+the names in the source, so a global that both processors' programs
+define is found in either of them; use the renamed symbol, with a cast
+(@samp{print (unsigned) dsp_count}), to choose one.  @value{GDBN}
+does not debug the 68000 code.
+
+@table @code
+@kindex set jrisc jaguar-prefix
+@item set jrisc jaguar-prefix @var{prefix}
+@itemx show jrisc jaguar-prefix
+In a Jaguar program, find the processor's symbols with the prefix
+@var{prefix}, which was given to the linker's @option{--jaguar-prefix}
+option.  By default, it is @samp{gpu_} or @samp{dsp_}, according to the
+architecture.
+@end table
 
 @cindex Jaguar RISC simulator
 @value{GDBN} also includes a simulator for both processors, used with
@@ -26592,6 +26631,27 @@ arguments.
 @table @code
 @item --no-local-ram-warnings
 Do not warn about byte and word accesses to local RAM.
+
+@item --allow-dram-execution
+Allow the processor to execute any code outside its local RAM, as if it
+were local RAM.  Without this option, the simulator only allows the
+linker's overlay stubs (the program's @code{.ovl.stubs} section) to run
+from main RAM, and stops the program with @code{SIGSEGV} if it executes
+anything else outside local RAM, or a jump in main RAM that is not at a
+long-aligned address (such jumps fail on the hardware).
+
+@item --jaguar-core=@var{core}
+Run the part of a Jaguar program for @var{core}, @samp{gpu} or
+@samp{dsp}.  The 68000 is not simulated; when the program starts, the
+simulator does what its startup code would: it copies @code{.data} to
+where it runs, if it was loaded elsewhere, copies the processor's image
+to local RAM and starts the processor at its entry point.  It allows
+that processor's overlay stubs to run from main RAM.
+
+@item --jaguar-prefix=@var{prefix}
+With @option{--jaguar-core}, find the processor's symbols with the
+prefix @var{prefix}, which was given to the linker's
+@option{--jaguar-prefix} option, instead of @samp{gpu_} or @samp{dsp_}.
 @end table
 @end table
 

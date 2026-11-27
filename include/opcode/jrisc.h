@@ -140,7 +140,9 @@ extern int jrisc_decode_imm (unsigned int field, enum jrisc_imm kind);
 #define JRISC_FP_REGNUM		14	/* Frame pointer.  */
 #define JRISC_SP_REGNUM		15	/* Stack pointer, grows down.  */
 #define JRISC_ASM_TEMP_REGNUM	28	/* Used by gas/ld for long jumps.  */
+#define JRISC_DRAM_SP_REGNUM	27	/* Stack pointer in main RAM.  */
 #define JRISC_LR_REGNUM		29	/* Return address.  */
+/* r30 and r31 are reserved for interrupt handlers.  */
 #define JRISC_FIRST_ARG_REGNUM	0
 #define JRISC_LAST_ARG_REGNUM	5
 #define JRISC_RETVAL_REGNUM	0

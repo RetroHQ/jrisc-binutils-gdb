@@ -3396,31 +3396,45 @@ read_target_long_array (CORE_ADDR memaddr, unsigned int *myaddr,
 /* Find and grab a copy of the target _ovly_table
    (and _novlys, which is needed for the table's size).  */
 
+/* The name of the overlay manager's symbol NAME (_ovly_table or
+   _novlys) in the program: the linker may have renamed it.  */
+
+static std::string
+overlay_symbol_name (const char *name)
+{
+  return (gdbarch_overlay_symbol_prefix (current_inferior ()->arch ())
+	  + name);
+}
+
 static int
 simple_read_overlay_table (void)
 {
   struct gdbarch *gdbarch;
   int word_size;
   enum bfd_endian byte_order;
+  std::string novlys_name = overlay_symbol_name ("_novlys");
+  std::string ovly_table_name = overlay_symbol_name ("_ovly_table");
 
   simple_free_overlay_table ();
   bound_minimal_symbol novlys_msym
-    = lookup_minimal_symbol (current_program_space, "_novlys");
+    = lookup_minimal_symbol (current_program_space, novlys_name.c_str ());
   if (! novlys_msym.minsym)
     {
       error (_("Error reading inferior's overlay table: "
-	     "couldn't find `_novlys' variable\n"
-	     "in inferior.  Use `overlay manual' mode."));
+	     "couldn't find `%s' variable\n"
+	     "in inferior.  Use `overlay manual' mode."),
+	     novlys_name.c_str ());
       return 0;
     }
 
   bound_minimal_symbol ovly_table_msym
-    = lookup_minimal_symbol (current_program_space, "_ovly_table");
+    = lookup_minimal_symbol (current_program_space, ovly_table_name.c_str ());
   if (! ovly_table_msym.minsym)
     {
       error (_("Error reading inferior's overlay table: couldn't find "
-	     "`_ovly_table' array\n"
-	     "in inferior.  Use `overlay manual' mode."));
+	     "`%s' array\n"
+	     "in inferior.  Use `overlay manual' mode."),
+	     ovly_table_name.c_str ());
       return 0;
     }
 
@@ -3494,13 +3508,16 @@ simple_overlay_update (struct obj_section *osect)
       {
 	/* Does its cached location match what's currently in the
 	   symtab?  */
+	std::string ovly_table_name = overlay_symbol_name ("_ovly_table");
 	bound_minimal_symbol minsym
-	  = lookup_minimal_symbol (current_program_space, "_ovly_table");
+	  = lookup_minimal_symbol (current_program_space,
+				   ovly_table_name.c_str ());
 
 	if (minsym.minsym == NULL)
 	  error (_("Error reading inferior's overlay table: couldn't "
-		   "find `_ovly_table' array\n"
-		   "in inferior.  Use `overlay manual' mode."));
+		   "find `%s' array\n"
+		   "in inferior.  Use `overlay manual' mode."),
+		 ovly_table_name.c_str ());
 
 	if (cache_ovly_table_base == minsym.value_address ())
 	  /* Then go ahead and try to look up this single section in

@@ -195,6 +195,7 @@ struct gdbarch
   ULONGEST displaced_step_buffer_length = 0;
   gdbarch_relocate_instruction_ftype *relocate_instruction = nullptr;
   gdbarch_overlay_update_ftype *overlay_update = nullptr;
+  gdbarch_overlay_symbol_prefix_ftype *overlay_symbol_prefix = default_overlay_symbol_prefix;
   gdbarch_core_read_description_ftype *core_read_description = nullptr;
   gdbarch_process_record_ftype *process_record = nullptr;
   gdbarch_process_record_signal_ftype *process_record_signal = nullptr;
@@ -459,6 +460,7 @@ verify_gdbarch (struct gdbarch *gdbarch)
     log.puts ("\n\tdisplaced_step_buffer_length");
   /* Skip verify of relocate_instruction, invalid_p == 0.  */
   /* Skip verify of overlay_update, has predicate.  */
+  /* Skip verify of overlay_symbol_prefix, invalid_p == 0.  */
   /* Skip verify of core_read_description, has predicate.  */
   /* Skip verify of process_record, has predicate.  */
   /* Skip verify of process_record_signal, has predicate.  */
@@ -1112,6 +1114,9 @@ gdbarch_dump (struct gdbarch *gdbarch, struct ui_file *file)
   gdb_printf (file,
 	      "gdbarch_dump: overlay_update = <%s>\n",
 	      host_address_to_string (gdbarch->overlay_update));
+  gdb_printf (file,
+	      "gdbarch_dump: overlay_symbol_prefix = <%s>\n",
+	      host_address_to_string (gdbarch->overlay_symbol_prefix));
   gdb_printf (file,
 	      "gdbarch_dump: gdbarch_core_read_description_p() = %d\n",
 	      gdbarch_core_read_description_p (gdbarch));
@@ -4172,6 +4177,23 @@ set_gdbarch_overlay_update (struct gdbarch *gdbarch,
 			    gdbarch_overlay_update_ftype overlay_update)
 {
   gdbarch->overlay_update = overlay_update;
+}
+
+std::string
+gdbarch_overlay_symbol_prefix (struct gdbarch *gdbarch)
+{
+  gdb_assert (gdbarch != NULL);
+  gdb_assert (gdbarch->overlay_symbol_prefix != NULL);
+  if (gdbarch_debug >= 2)
+    gdb_printf (gdb_stdlog, "gdbarch_overlay_symbol_prefix called\n");
+  return gdbarch->overlay_symbol_prefix (gdbarch);
+}
+
+void
+set_gdbarch_overlay_symbol_prefix (struct gdbarch *gdbarch,
+				   gdbarch_overlay_symbol_prefix_ftype overlay_symbol_prefix)
+{
+  gdbarch->overlay_symbol_prefix = overlay_symbol_prefix;
 }
 
 bool

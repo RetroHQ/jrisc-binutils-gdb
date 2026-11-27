@@ -52,8 +52,11 @@ if test "${ac_default_ld_warn_rwx_segments}" = unset; then
       # The HPPA's and SPARC's PLT sections use a constructed trampoline
       # hence it needs to have a RWX segment.
       # Many MIPS targets use executable segments.
+      # Atari Jaguar programs (m68kjaguar) run the GPU and DSP overlay
+      # stubs from their data.
     cris-*-* | crisv32-*-* | \
     hppa*-*-* | \
+    jrisc-*-* | \
     mips*-*-* | \
     microblaze*-*-* | \
     sparc*-*-* | \
@@ -310,7 +313,7 @@ ft32-*-*)		targ_emul=elf32ft32
 			targ_extra_ofiles=ldelfgen.o
 			;;
 jrisc-*-*)		targ_emul=elf32jrisc
-			targ_extra_emuls=elf32jrisc_dsp
+			targ_extra_emuls="elf32jrisc_dsp m68kjaguar"
 			;;
 h8300-*-elf* | h8300-*-rtems*)
 			targ_emul=h8300elf;
@@ -490,6 +493,9 @@ m68hc12-*-*|m6812-*-*)	targ_emul=m68hc12elf
 m68*-*-netbsd*)	targ_emul=m68kelfnbsd
 			;;
 m68*-*-haiku*)		targ_emul=m68kelf
+			;;
+m68*-jaguar-elf*)	targ_emul=m68kelf
+			targ_extra_emuls=m68kjaguar
 			;;
 m68*-*-*)		targ_emul=m68kelf
 			;;

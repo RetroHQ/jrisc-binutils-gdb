@@ -1204,6 +1204,14 @@ typedef void (gdbarch_overlay_update_ftype) (struct obj_section *osect);
 extern void gdbarch_overlay_update (struct gdbarch *gdbarch, struct obj_section *osect);
 extern void set_gdbarch_overlay_update (struct gdbarch *gdbarch, gdbarch_overlay_update_ftype *overlay_update);
 
+/* The prefix of the overlay manager's symbols (_ovly_debug_event,
+   _ovly_table and _novlys) in programs whose symbols the linker has
+   renamed, or "" if they have their usual names. */
+
+typedef std::string (gdbarch_overlay_symbol_prefix_ftype) (struct gdbarch *gdbarch);
+extern std::string gdbarch_overlay_symbol_prefix (struct gdbarch *gdbarch);
+extern void set_gdbarch_overlay_symbol_prefix (struct gdbarch *gdbarch, gdbarch_overlay_symbol_prefix_ftype *overlay_symbol_prefix);
+
 extern bool gdbarch_core_read_description_p (struct gdbarch *gdbarch);
 
 typedef const struct target_desc * (gdbarch_core_read_description_ftype) (struct gdbarch *gdbarch, struct target_ops *target, bfd *abfd);

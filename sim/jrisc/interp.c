@@ -44,6 +44,26 @@
    holding the zero-extended value.  The simulator warns about these
    accesses unless --no-local-ram-warnings is given.
 
+   Code normally runs from the core's own local RAM.  The cores can
+   execute from main RAM too, slowly, but only if every JUMP and JR
+   there is at a long-aligned address.  The simulator allows that only
+   for the linker's overlay stubs (section .ovl.stubs of the program):
+   fetching an instruction anywhere else outside local RAM stops the
+   program with SIGSEGV, and so does a JUMP or JR in main RAM that is
+   not long aligned.  --allow-dram-execution lifts both restrictions,
+   for running programs linked entirely into main RAM.
+
+   --jaguar-core=gpu or dsp runs that core's part of a Jaguar program:
+   a 68000 ELF from ld -m m68kjaguar, holding the GPU and DSP programs
+   linked with --jaguar-object.  The 68000 is not simulated; instead,
+   when the program starts, the simulator does what its startup code
+   would: it copies .data to where it runs (__data_start) if it was
+   loaded elsewhere (__data_load), copies the core's image to local RAM
+   (__gpu_image_start to __gpu_image_end, to __gpu_image_dest) and
+   starts the core at __gpu_entry.  The core's overlay stubs are between
+   __gpu_stubs_start and __gpu_stubs_end.  The symbols' prefix is gpu_
+   or dsp_, or that given with --jaguar-prefix, as for the linker.
+
    The program stops when it clears GO in G_CTRL or D_CTRL; the exit
    status is then r0.
 
@@ -99,6 +119,16 @@
 #define JRISC_BREAKPOINT_INSN	0xe7ff
 
 static bool local_ram_warnings = true;
+static bool allow_dram_execution = false;
+
+/* The program's overlay stubs in main RAM, which may be executed.  */
+static uint32_t dram_code_start, dram_code_end;
+
+/* --jaguar-core: which core of a Jaguar program to run, or -1 for a
+   program for one core.  */
+enum { JAGUAR_NONE = -1, JAGUAR_GPU, JAGUAR_DSP };
+static int jaguar_core = JAGUAR_NONE;
+static char *jaguar_prefix;
 
 static void
 write_flags (struct jrisc_cpu_state *js, uint32_t v)
@@ -124,6 +154,17 @@ local_ram_p (uint32_t addr)
 {
   return ((addr >= GPU_RAM && addr < GPU_RAM + GPU_RAM_SIZE)
 	  || (addr >= DSP_RAM && addr < DSP_RAM + DSP_RAM_SIZE));
+}
+
+/* Whether ADDR is in the local RAM of the core being simulated, the
+   only memory it can execute code from.  */
+
+static bool
+own_local_ram_p (const struct jrisc_cpu_state *js, uint32_t addr)
+{
+  if (js->dsp)
+    return addr >= DSP_RAM && addr < DSP_RAM + DSP_RAM_SIZE;
+  return addr >= GPU_RAM && addr < GPU_RAM + GPU_RAM_SIZE;
 }
 
 static uint32_t
@@ -361,6 +402,31 @@ illegal (sim_cpu *cpu, sim_cia cia, const char *what)
   sim_engine_halt (sd, cpu, NULL, cia, sim_signalled, SIM_SIGILL);
 }
 
+/* Stop on an instruction fetch from ADDR outside the core's local RAM.  */
+
+static void
+fetch_fault (SIM_DESC sd, sim_cpu *cpu, sim_cia cia, uint32_t addr)
+{
+  struct jrisc_cpu_state *js = JRISC_SIM_CPU (cpu);
+
+  sim_io_eprintf (sd, "jrisc: pc 0x%06x: instruction fetch from 0x%06x, "
+		  "outside %s local RAM\n", (unsigned) cia, (unsigned) addr,
+		  js->dsp ? "DSP" : "GPU");
+  sim_engine_halt (sd, cpu, NULL, cia, sim_signalled, SIM_SIGSEGV);
+}
+
+/* Fetch the instruction word at ADDR, for the instruction at CIA.  */
+
+static uint16_t
+fetch_2 (SIM_DESC sd, sim_cpu *cpu, sim_cia cia, uint32_t addr)
+{
+  if (!allow_dram_execution
+      && !own_local_ram_p (JRISC_SIM_CPU (cpu), addr)
+      && !(addr >= dram_code_start && addr < dram_code_end))
+    fetch_fault (sd, cpu, cia, addr);
+  return sim_core_read_aligned_2 (cpu, cia, exec_map, addr);
+}
+
 #define SET_ZN(v) (js->z = ((v) == 0), js->n = ((uint32_t) (v) >> 31))
 #define IMM32(f) ((f) == 0 ? 32u : (uint32_t) (f))
 #define SIGNED5(f) (((f) & 0x10) ? (int) (f) - 32 : (int) (f))
@@ -370,7 +436,7 @@ step_once (SIM_DESC sd, sim_cpu *cpu)
 {
   struct jrisc_cpu_state *js = JRISC_SIM_CPU (cpu);
   sim_cia cia = js->pc;
-  uint16_t insn = sim_core_read_aligned_2 (cpu, cia, exec_map, cia);
+  uint16_t insn = fetch_2 (sd, cpu, cia, cia);
   unsigned op = insn >> 10;
   unsigned f1 = (insn >> 5) & 31;
   unsigned f2 = insn & 31;
@@ -594,9 +660,8 @@ step_once (SIM_DESC sd, sim_cpu *cpu)
     case 37: r[f2] = js->alt[f1]; break;	/* movefa */
     case 38: /* movei: the low word comes first.  */
       {
-	uint32_t lo = sim_core_read_aligned_2 (cpu, cia, exec_map, js->pc);
-	uint32_t hi = sim_core_read_aligned_2 (cpu, cia, exec_map,
-					       js->pc + 2);
+	uint32_t lo = fetch_2 (sd, cpu, cia, js->pc);
+	uint32_t hi = fetch_2 (sd, cpu, cia, js->pc + 2);
 	js->pc += 4;
 	r[f2] = (hi << 16) | lo;
       }
@@ -655,6 +720,15 @@ step_once (SIM_DESC sd, sim_cpu *cpu)
     case 53: /* jr cc,disp */
       if (in_delay_slot)
 	illegal (cpu, cia, "branch in a delay slot");
+      /* Jumps only work in main RAM if they are long aligned.  */
+      if ((cia & 3) != 0 && !allow_dram_execution
+	  && !own_local_ram_p (js, cia))
+	{
+	  sim_io_eprintf (sd, "jrisc: pc 0x%06x: %s in main RAM is not "
+			  "long aligned\n", (unsigned) cia,
+			  op == 52 ? "jump" : "jr");
+	  sim_engine_halt (sd, cpu, NULL, cia, sim_signalled, SIM_SIGSEGV);
+	}
       if (branch_condition (js, f2))
 	{
 	  js->branch_pending = 2;
@@ -666,8 +740,12 @@ step_once (SIM_DESC sd, sim_cpu *cpu)
       res = jrisc_mmult (cpu, cia, f1);
       r[f2] = res; SET_ZN (res);
       break;
-    case 55: /* mtoi */
-      res = (((int32_t) rm >> 8) & 0xff800000u) | (rm & 0x007fffffu);
+    case 55: /* mtoi: the mantissa of an IEEE single, with its implied
+		  leading 1, negated if the sign is set (arith.v
+		  mantmode).  */
+      res = (rm & 0x007fffffu) | 0x00800000u;
+      if (rm >> 31)
+	res = -res;
       r[f2] = res; SET_ZN (res);
       break;
     case 56: /* normi */
@@ -840,6 +918,9 @@ jrisc_pc_set (sim_cpu *cpu, sim_cia pc)
 enum
 {
   OPTION_NO_LOCAL_RAM_WARNINGS = OPTION_START,
+  OPTION_ALLOW_DRAM_EXECUTION,
+  OPTION_JAGUAR_CORE,
+  OPTION_JAGUAR_PREFIX,
 };
 
 static SIM_RC
@@ -850,6 +931,24 @@ jrisc_option_handler (SIM_DESC sd, sim_cpu *cpu, int opt, char *arg,
     {
     case OPTION_NO_LOCAL_RAM_WARNINGS:
       local_ram_warnings = false;
+      return SIM_RC_OK;
+    case OPTION_ALLOW_DRAM_EXECUTION:
+      allow_dram_execution = true;
+      return SIM_RC_OK;
+    case OPTION_JAGUAR_CORE:
+      if (strcmp (arg, "gpu") == 0 || strcmp (arg, "tom") == 0)
+	jaguar_core = JAGUAR_GPU;
+      else if (strcmp (arg, "dsp") == 0 || strcmp (arg, "jerry") == 0)
+	jaguar_core = JAGUAR_DSP;
+      else
+	{
+	  sim_io_eprintf (sd, "Unknown core `%s' (gpu or dsp)\n", arg);
+	  return SIM_RC_FAIL;
+	}
+      return SIM_RC_OK;
+    case OPTION_JAGUAR_PREFIX:
+      free (jaguar_prefix);
+      jaguar_prefix = xstrdup (arg);
       return SIM_RC_OK;
     default:
       sim_io_eprintf (sd, "Unknown jrisc option %d\n", opt);
@@ -863,6 +962,16 @@ static const OPTION jrisc_options[] =
      OPTION_NO_LOCAL_RAM_WARNINGS},
     '\0', NULL, "Do not warn about byte and halfword accesses to local RAM",
     jrisc_option_handler, NULL },
+  { {"allow-dram-execution", no_argument, NULL,
+     OPTION_ALLOW_DRAM_EXECUTION},
+    '\0', NULL, "Allow executing code outside the core's local RAM",
+    jrisc_option_handler, NULL },
+  { {"jaguar-core", required_argument, NULL, OPTION_JAGUAR_CORE},
+    '\0', "gpu|dsp", "Run that core's part of a Jaguar program",
+    jrisc_option_handler, NULL },
+  { {"jaguar-prefix", required_argument, NULL, OPTION_JAGUAR_PREFIX},
+    '\0', "PREFIX", "The prefix of the core's symbols in a Jaguar program",
+    jrisc_option_handler, NULL },
   { {NULL, no_argument, NULL, 0}, '\0', NULL, NULL, NULL, NULL }
 };
 
@@ -873,6 +982,110 @@ free_state (SIM_DESC sd)
     sim_module_uninstall (sd);
   sim_cpu_free_all (sd);
   sim_state_free (sd);
+}
+
+/* Look up NAME, or with --jaguar-core __<prefix>NAME, in ABFD.  */
+
+static bool
+jaguar_symbol (struct bfd *abfd, const char *name, bool core,
+	       uint32_t *value)
+{
+  long size, n, i;
+  asymbol **syms;
+  char *full = NULL;
+  bool found = false;
+
+  if (abfd == NULL || (bfd_get_file_flags (abfd) & HAS_SYMS) == 0)
+    return false;
+  size = bfd_get_symtab_upper_bound (abfd);
+  if (size <= 0)
+    return false;
+  syms = xmalloc (size);
+  n = bfd_canonicalize_symtab (abfd, syms);
+  if (core)
+    name = full = concat ("__", (jaguar_prefix != NULL ? jaguar_prefix
+				 : jaguar_core == JAGUAR_DSP ? "dsp_"
+				 : "gpu_"),
+			  name, (const char *) NULL);
+  for (i = 0; i < n; i++)
+    if (strcmp (bfd_asymbol_name (syms[i]), name) == 0
+	&& !bfd_is_und_section (bfd_asymbol_section (syms[i])))
+      {
+	*value = bfd_asymbol_value (syms[i]);
+	found = true;
+	break;
+      }
+  free (full);
+  free (syms);
+  return found;
+}
+
+/* Copy LEN bytes of the simulated memory from FROM to TO.  */
+
+static bool
+jaguar_copy (SIM_DESC sd, uint32_t from, uint32_t to, uint32_t len)
+{
+  char *buf = xmalloc (len ? len : 1);
+  bool ok = (sim_core_read_buffer (sd, NULL, read_map, buf, from, len)
+	     == len
+	     && sim_core_write_buffer (sd, NULL, write_map, buf, to, len)
+	     == len);
+
+  free (buf);
+  return ok;
+}
+
+/* With --jaguar-core, check that program ABFD has the core's image and
+   entry point, and set *START, *END and *DEST to the image's place.  */
+
+static SIM_RC
+jaguar_check (SIM_DESC sd, struct bfd *abfd, uint32_t *start,
+	      uint32_t *end, uint32_t *dest)
+{
+  uint32_t entry;
+  const char *prefix = (jaguar_prefix != NULL ? jaguar_prefix
+			: jaguar_core == JAGUAR_DSP ? "dsp_" : "gpu_");
+
+  if (jaguar_symbol (abfd, "image_start", true, start)
+      && jaguar_symbol (abfd, "image_end", true, end)
+      && jaguar_symbol (abfd, "image_dest", true, dest)
+      && jaguar_symbol (abfd, "entry", true, &entry))
+    return SIM_RC_OK;
+  sim_io_eprintf (sd, "%s: no program for the %s in it (no __%simage_start, "
+		  "__%simage_end, __%simage_dest or __%sentry)\n",
+		  abfd != NULL ? bfd_get_filename (abfd) : "the program",
+		  jaguar_core == JAGUAR_DSP ? "DSP" : "GPU",
+		  prefix, prefix, prefix, prefix);
+  return SIM_RC_FAIL;
+}
+
+/* With --jaguar-core, do what the 68000 would before starting the
+   core: copy .data to where it runs and the core's image to local
+   RAM.  ABFD is the program, loaded.  */
+
+static SIM_RC
+jaguar_start (SIM_DESC sd, struct bfd *abfd)
+{
+  uint32_t load, start, end, dest;
+
+  if (jaguar_symbol (abfd, "__data_load", false, &load)
+      && jaguar_symbol (abfd, "__data_start", false, &start)
+      && jaguar_symbol (abfd, "__data_end", false, &end)
+      && load != start && end > start
+      && !jaguar_copy (sd, load, start, end - start))
+    {
+      sim_io_eprintf (sd, "cannot copy .data to 0x%x\n", start);
+      return SIM_RC_FAIL;
+    }
+
+  if (jaguar_check (sd, abfd, &start, &end, &dest) != SIM_RC_OK)
+    return SIM_RC_FAIL;
+  if (end > start && !jaguar_copy (sd, start, dest, end - start))
+    {
+      sim_io_eprintf (sd, "cannot copy the core's image to 0x%x\n", dest);
+      return SIM_RC_FAIL;
+    }
+  return SIM_RC_OK;
 }
 
 /* Reset the processor for a new run of program ABFD.  */
@@ -887,14 +1100,41 @@ jrisc_reset (SIM_DESC sd, struct bfd *abfd)
 
   memset (js->bank, 0, sizeof js->bank);
   write_flags (js, 0);
-  js->dsp = arch != NULL && arch->mach == bfd_mach_jrisc_dsp;
+  if (jaguar_core != JAGUAR_NONE)
+    js->dsp = jaguar_core == JAGUAR_DSP;
+  else
+    js->dsp = arch != NULL && arch->mach == bfd_mach_jrisc_dsp;
   js->pc = abfd != NULL ? bfd_get_start_address (abfd) : 0;
+  if (jaguar_core != JAGUAR_NONE)
+    {
+      uint32_t entry;
+
+      js->pc = jaguar_symbol (abfd, "entry", true, &entry) ? entry : 0;
+    }
   js->mtxc = js->mtxa = js->end = 0;
   js->ctrl = CTRL_GO;
   js->remain = js->divctrl = js->hidata = 0;
   js->acc = 0;
   js->branch_pending = 0;
   js->insn_count = 0;
+
+  dram_code_start = dram_code_end = 0;
+  if (jaguar_core != JAGUAR_NONE)
+    {
+      if (!jaguar_symbol (abfd, "stubs_start", true, &dram_code_start)
+	  || !jaguar_symbol (abfd, "stubs_end", true, &dram_code_end))
+	dram_code_start = dram_code_end = 0;
+    }
+  else if (abfd != NULL)
+    {
+      asection *stubs = bfd_get_section_by_name (abfd, ".ovl.stubs");
+
+      if (stubs != NULL)
+	{
+	  dram_code_start = bfd_section_vma (stubs);
+	  dram_code_end = dram_code_start + bfd_section_size (stubs);
+	}
+    }
 }
 
 SIM_DESC
@@ -942,11 +1182,30 @@ sim_open (SIM_OPEN_KIND kind, host_callback *cb, struct bfd *abfd,
 		       DSP_RAM_SIZE);
     }
 
+  /* A Jaguar program is a 68000 ELF: run its code for the core.  */
+  if (jaguar_core != JAGUAR_NONE && STATE_ARCHITECTURE (sd) == NULL)
+    STATE_ARCHITECTURE (sd)
+      = bfd_scan_arch (jaguar_core == JAGUAR_DSP ? "jrisc:dsp" : "jrisc:gpu");
+
   /* Check for/establish the reference program image.  */
   if (sim_analyze_program (sd, STATE_PROG_FILE (sd), abfd) != SIM_RC_OK)
     {
       free_state (sd);
       return 0;
+    }
+
+  /* Fail now, not when the program starts, if it is not a Jaguar
+     program with code for the core.  */
+  if (jaguar_core != JAGUAR_NONE && STATE_PROG_BFD (sd) != NULL)
+    {
+      uint32_t start, end, dest;
+
+      if (jaguar_check (sd, STATE_PROG_BFD (sd), &start, &end, &dest)
+	  != SIM_RC_OK)
+	{
+	  free_state (sd);
+	  return 0;
+	}
     }
 
   /* Configure/verify the target byte order and other runtime
@@ -984,7 +1243,11 @@ sim_create_inferior (SIM_DESC sd, struct bfd *abfd, char * const *argv,
 {
   host_callback *cb = STATE_CALLBACK (sd);
 
+  if (abfd == NULL)
+    abfd = STATE_PROG_BFD (sd);
   jrisc_reset (sd, abfd);
+  if (jaguar_core != JAGUAR_NONE && jaguar_start (sd, abfd) != SIM_RC_OK)
+    return SIM_RC_FAIL;
 
   /* Standalone mode (i.e. `run`) will take care of the argv for us in
      sim_open() -> sim_parse_args().  But in debug mode (i.e. 'target sim'

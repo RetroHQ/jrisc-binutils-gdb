@@ -68,8 +68,16 @@ executes in the delay slot, so a warning is still given unless
 @cindex @code{--no-warn-hazards} command-line option, Jaguar RISC
 @item --warn-hazards
 @itemx --no-warn-hazards
-Enable (the default) or disable warnings about pipeline hazards.
+Enable (the default) or disable the warnings about delay slots.
 @xref{JRISC Hazards}.
+
+@cindex @code{-mpipeline-hazards} command-line option, Jaguar RISC
+@item -mpipeline-hazards=error
+@itemx -mpipeline-hazards=warn
+@itemx -mpipeline-hazards=ignore
+What to do about an instruction that does not wait for a divide or a
+load still to write its register (@pxref{JRISC Hazards}): reject it (the
+default), warn, or accept it.
 
 @end table
 @c man end
@@ -184,6 +192,43 @@ always executes.  Placing another @code{jump} or @code{jr}, or a
 @code{nop} instead.  Hazards are tracked between consecutive instructions
 in the same section; a label between them does not hide a hazard, but a
 directive that emits data does.
+
+@cindex TOM bugs, Jaguar RISC
+Three bugs in Atari's ``TOM and JERRY Bugs List'' concern a register
+that a @code{div}, or a load from main RAM, is still to write.  The
+pipeline does not wait for it in these cases, and @code{@value{AS}}
+reports them as errors:
+
+@itemize @bullet
+@item
+TOM bug 2: an indexed store (@code{store @var{rn},(r14+@var{n})},
+@code{(r15+@var{n})}, @code{(r14+@var{rm})} or @code{(r15+@var{rm})}) of a
+quotient still being computed stores the old value.  The store waits
+when its offset (@var{n}, in long words) or index register @var{rm}
+has the number of @var{rn}: the hardware compares that field as a
+register number.  Stores after loads are interlocked.
+
+@item
+TOM bug 13: an instruction that writes a register without reading it
+(@code{moveq}, @code{movei}, @code{move}, a load, @code{move pc}, and
+so on) while a load from main RAM, or a divide, into the same register
+is pending.  The late write wins.  Loads based on @code{r14} or
+@code{r15} are taken to be from local RAM, which finish in time; a load
+through another register might be from main RAM, so this is reported
+even if that register points to local RAM.
+
+@item
+TOM bug 25: a @code{div} while the previous quotient is unread
+(``consecutive divides fail'').
+@end itemize
+
+A divide is taken to be over 18 instructions after it, and a load when
+its register is read or written.  Reading the register waits for it:
+@code{move @var{rn},@var{rn}} does, and leaves the flags alone.  As for
+the delay slots, only straight-line code is followed: a label does not
+end it, but data, alignment, a section change, or the delay slot of an
+unconditional @code{jump} or @code{jr} does.  GCC follows the same
+rules across branches and calls (its @option{-mfix-hazards}).
 
 @node JRISC Relaxation
 @section Relaxation

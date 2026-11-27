@@ -2,6 +2,34 @@
 
 Changes in 2.47:
 
+* Add support for the Atari Jaguar RISC processors (the GPU in TOM and
+  the DSP in JERRY), including overlays: the linker puts code that does
+  not fit in local RAM into overlays automatically, with new options
+  --auto-overlay, --no-auto-overlay, --num-regions, --reserved-space and
+  --local-stack-size.  The stubs that call the overlay manager go in main
+  RAM, with their jumps long aligned, so that they take no local RAM.
+
+* The Atari Jaguar RISC linker can write a GPU or DSP program as a
+  relocatable 68000 object, with --jaguar-object, so that it can be
+  linked with the 68000 code of a Jaguar program: its global symbols are
+  prefixed with gpu_ or dsp_ (--jaguar-prefix), and every address
+  outside local RAM, including those in its overlay manager and stubs,
+  keeps a relocation.  New options --jaguar-prefix, --dram-stack-size and
+  --overlay-stubs.
+
+* New emulation m68kjaguar for the Atari Jaguar RISC linker, which links
+  68000 objects with GPU and DSP programs written with --jaguar-object,
+  into a program to be loaded into RAM or a cartridge.  The jrisc-elf
+  linker and binutils now also support m68k ELF.
+
+* New configuration m68k-jaguar-elf, for the Atari Jaguar's 68000: an
+  m68k ELF toolchain whose linker also has the m68kjaguar emulation.
+
+* The m68k ELF linker accepts the R_68K_32_SWAPPED and R_68K_PC32_SWAPPED
+  relocations (types 43 and 44) that rmac emits for the constants of
+  Atari Jaguar GPU and DSP MOVEI instructions, so rmac objects mixing
+  68000 and GPU or DSP code can be linked.
+
 * Add linker support for --start-lib/--end-lib options and LIB linker script
   statement for treating a list of object files as members of an artificial
   archive.

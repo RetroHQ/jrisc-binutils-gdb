@@ -29,6 +29,7 @@
 #include "block.h"
 #include "cp-support.h"
 #include "dictionary.h"
+#include "minsyms.h"
 #include <algorithm>
 
 /* List of blocks already made (lexical contexts already closed).
@@ -115,6 +116,36 @@ buildsym_compunit::record_pending_block (struct block *block,
     }
 }
 
+/* The section of function SYMBOL of OBJFILE, which starts at START.
+   That is the text section, except for code in an overlay: overlays
+   share run addresses, so the overlay is found from the minimal symbol,
+   so that for example breakpoints in the function are only inserted
+   while its overlay is mapped.  */
+
+static int
+function_section_index (struct objfile *objfile, struct symbol *symbol,
+			CORE_ADDR start)
+{
+  for (obj_section &s : objfile->sections ())
+    {
+      asection *bsec = s.the_bfd_section;
+
+      if ((bfd_section_flags (bsec) & SEC_ALLOC) == 0
+	  || bfd_section_vma (bsec) == bfd_section_lma (bsec)
+	  || start < s.addr ()
+	  || start >= s.endaddr ())
+	continue;
+
+      struct minimal_symbol *msym
+	= lookup_minimal_symbol_by_pc_name (start, symbol->linkage_name (),
+					    objfile);
+      if (msym != nullptr && msym->section_index () >= 0)
+	return msym->section_index ();
+      break;
+    }
+  return SECT_OFF_TEXT (objfile);
+}
+
 /* Take one of the lists of symbols and make a block from it.  Keep
    the order the symbols have in the list (reversed from the input
    file).  Put the block on the list of pending blocks.  */
@@ -167,7 +198,8 @@ buildsym_compunit::finish_block_internal
     {
       struct type *ftype = symbol->type ();
       symbol->set_value_block (block);
-      symbol->set_section_index (SECT_OFF_TEXT (m_objfile));
+      symbol->set_section_index (function_section_index (m_objfile, symbol,
+							  start));
       block->set_function (symbol);
 
       if (ftype->num_fields () <= 0)

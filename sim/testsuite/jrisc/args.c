@@ -1,7 +1,10 @@
 /* Varargs and arguments split between registers and the stack.
+   The code is linked into DRAM, as it is too big for local RAM without
+   overlays.
 # mach: gpu dsp
 # cc(gpu): -O2 -Wl,-Ttext=0x4000
 # cc(dsp): -O2 -mdsp -Wl,-Ttext=0x4000
+# sim: --allow-dram-execution
 */
 #include <stdarg.h>
 #define CONSOLE (*(volatile unsigned int *) 0xf0fff0)

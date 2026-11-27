@@ -1,18 +1,18 @@
-; Helpers for the Jaguar RISC simulator tests.  The macros use r27 and
+; Helpers for the Jaguar RISC simulator tests.  The macros use r26 and
 ; r28 as scratch registers and talk to the simulator's console
 ; (0xf0fff0) and exit (0xf0fff4) ports.
 
 	.macro outch ch
 	movei	#\ch,r28
-	movei	#0xf0fff0,r27
-	store	r28,(r27)
+	movei	#0xf0fff0,r26
+	store	r28,(r26)
 	.endm
 
 ; End the test with exit status \c.
 	.macro exit c
 	movei	#\c,r28
-	movei	#0xf0fff4,r27
-	store	r28,(r27)
+	movei	#0xf0fff4,r26
+	store	r28,(r26)
 	.endm
 
 ; Every test starts with "start" and ends with "pass".
@@ -44,8 +44,8 @@ __start:
 
 ; Fail if condition \cc holds (for example "fail_if ne").
 	.macro fail_if cc
-	movei	#failcase,r27
-	jump	\cc,(r27)
+	movei	#failcase,r26
+	jump	\cc,(r26)
 	nop
 	.endm
 

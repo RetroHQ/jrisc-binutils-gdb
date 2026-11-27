@@ -193,6 +193,9 @@ if { ![istarget "d10v-*-*"]
     # Add any needed linker command line options.
     if { [istarget spu*-*-*] } {
 	puts $ofd "#ld: --local-store 0:0"
+    } elseif { [istarget jrisc-*-*] } {
+	# By default code goes in the 4K local RAM.
+	puts $ofd "#ld: -Ttext=0x4000"
     } elseif { [istarget "i?86-*-linux*"] || [istarget "x86_64-*-linux*"] } {
 	puts $ofd "#ld: -z noseparate-code"
     } else {

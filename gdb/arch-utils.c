@@ -973,6 +973,14 @@ default_gcc_target_options (struct gdbarch *gdbarch)
 			 ? " -mcmodel=large" : ""));
 }
 
+/* gdbarch overlay_symbol_prefix method.  */
+
+std::string
+default_overlay_symbol_prefix (struct gdbarch *gdbarch)
+{
+  return "";
+}
+
 /* gdbarch gnu_triplet_regexp method.  */
 
 const char *

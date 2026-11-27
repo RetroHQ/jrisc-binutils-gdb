@@ -161,6 +161,9 @@ in the section entitled ``GNU Free Documentation License''.
 @ifset S/390
 * S/390 ELF::			ld and S/390 ELF Support
 @end ifset
+@ifset JRISC
+* Jaguar RISC::			ld and the Atari Jaguar RISC processors
+@end ifset
 @ifset SPU
 * SPU ELF::			ld and SPU ELF Support
 @end ifset
@@ -7951,6 +7954,9 @@ functionality are not listed.
 @ifset S/390
 * S/390 ELF::			@command{ld} and S/390 ELF Support
 @end ifset
+@ifset JRISC
+* Jaguar RISC::			@command{ld} and the Atari Jaguar RISC processors
+@end ifset
 @ifset SPU
 * SPU ELF::			@command{ld} and SPU ELF Support
 @end ifset
@@ -9066,6 +9072,229 @@ auto mode.
 This option marks the result file with a @code{PT_S390_PGSTE}
 segment.  The Linux kernel is supposed to allocate 4k page tables for
 binaries marked that way.
+@end table
+
+@ifclear GENERIC
+@lowersections
+@end ifclear
+@end ifset
+
+@ifset JRISC
+@ifclear GENERIC
+@raisesections
+@end ifclear
+
+@node Jaguar RISC
+@section @command{ld} and the Atari Jaguar RISC Processors
+
+@cindex Jaguar RISC
+@cindex overlays, Jaguar RISC
+The GPU in TOM and the DSP in JERRY can only execute code from their
+own local RAM: 4K at @code{0xf03000} for the GPU (emulation
+@code{elf32jrisc}) and 8K at @code{0xf1b000} for the DSP
+(@code{elf32jrisc_dsp}).  The default linker script puts code, and
+data in sections @code{.ldata} and @code{.lbss}, in local RAM, and
+other data in main RAM, from @code{0x100000} for the GPU and
+@code{0x180000} for the DSP (@option{-Trodata-segment} changes this).
+If @option{-Ttext} puts the code outside local RAM, for example to run
+it in a simulator, the data follows it instead.
+
+The script also defines @code{__stack}, the start of the stack in local
+RAM (its end), and @code{__dram_stack}, the start of the second stack in
+main RAM (@code{0x200000} for the GPU, @code{0x1f8000} for the DSP).
+Defining them with @option{--defsym} moves the stacks.
+
+@cindex overlays
+If the code does not fit in local RAM, @command{ld} puts it in
+overlays.  Each overlay region is a part of local RAM that the overlays
+assigned to it share; overlays are stored in main RAM, after
+@code{.bss}, and copied into their region by an overlay manager that
+@command{ld} adds to the program when one of their functions is called.
+Calls into overlays from outside go through stubs that call the
+manager, and so do the addresses of their functions.  The default
+script puts the stubs in main RAM, in the output section
+@code{.ovl.stubs}, so that they take no local RAM: the processors can
+execute code from main RAM, slowly, as long as every jump there is at a
+long-aligned address, and the 16-byte stubs are laid out so that theirs
+are.  With a linker script that has no @code{.ovl.stubs} section the
+stubs go in local RAM instead: those for calls from an overlay at the
+end of that overlay, and the rest with the manager.  The overlay table
+is in the format GDB's @code{overlay auto} command expects.  The manager keeps
+its return records on the main RAM stack (@code{r27}); it and the stubs
+use only @code{r6} to @code{r13} besides, and leave @code{r30} and
+@code{r31} to interrupt handlers.
+
+Overlays can also be set up by hand with @code{OVERLAY} statements in a
+linker script (@pxref{Overlay Description}).  Otherwise, @command{ld}
+assigns functions to overlays itself, each input section in one
+overlay, using the call graph to keep callers with their callees, then
+writes a linker script for them and links again.  Sections named
+@code{.text.resident} or @code{.text.resident.*} are never put in
+overlays, and those named @code{.text.overlay.@var{n}} are put in the
+same overlay as each other; GCC's @code{resident} and @code{overlay}
+function attributes put functions in these sections.  The entry point's
+section, the overlay manager and the stubs are always resident.
+
+@cindex Jaguar programs
+@cindex 68000, linking with
+A Jaguar program also has 68000 code, and the GPU and DSP programs need
+to use its symbols and it theirs.  With @option{--jaguar-object},
+@command{ld} links a GPU or DSP program as usual, overlays and all, and
+then writes it as a relocatable 68000 ELF object, to be linked with the
+68000 code by the Jaguar emulation, @code{m68kjaguar}.  The program's
+global symbols are renamed with a prefix, @code{gpu_} or @code{dsp_}
+(@var{prefix} below), and the object has these sections:
+
+@table @code
+@item .jaguar.image.@var{prefix}
+What the program has in local RAM: the resident code, the overlay
+manager and the local data.  The 68000 copies it to local RAM, from
+@code{__gpu_image_start} (up to @code{__gpu_image_end}) to
+@code{__gpu_image_dest}, and starts the core at @code{__gpu_entry}
+(@code{__dsp_@dots{}} for the DSP).
+@item .jaguar.ovly.@var{prefix}.@var{n}
+Overlay @var{n}, which the overlay manager copies to local RAM, to
+@code{__gpu_ovly@var{n}_dest}, from @code{__gpu_ovly@var{n}_load}.
+@item .jaguar.data.@var{prefix}
+What the program has in main RAM with contents: the overlay stubs, from
+@code{__gpu_stubs_start} to @code{__gpu_stubs_end}, read-only data and
+data.  The stubs need it to be at a long-aligned address, which its
+alignment ensures.
+@item .jaguar.bss.@var{prefix}
+Its data in main RAM without contents.
+@item .jaguar.stack.@var{prefix}
+The main RAM stack (@code{r27}), @option{--dram-stack-size} bytes long;
+@code{__dram_stack} is its end.
+@end table
+
+Its debugging sections are kept too.  Addresses in local RAM are final,
+and the Jaguar emulation gives the image and the overlays output
+sections of their own that run there.  Every other address the program
+holds, including those that @command{ld} writes into the overlay
+manager, the overlay tables and calls through stubs, has a relocation,
+so the 68000 link can put the other sections anywhere.  A @code{MOVEI}
+constant gets an @code{R_68K_32_SWAPPED} relocation, the type that
+@command{rmac} uses for GPU and DSP code in 68000 objects, which the
+m68k ELF linker supports.
+
+Symbols that the program does not define, such as variables of the
+68000 program, are left for the 68000 link; only a long or the constant
+of a @code{MOVEI} can refer to them.  The prefix lets the GPU and DSP
+programs, each with its own runtime, be linked together: the GPU's
+@code{main} is @code{gpu_main}, and a variable @code{frame_count} of the
+DSP program is @code{dsp_frame_count} for the 68000 and the GPU.  The
+renamed symbols also keep their names as local symbols, for debuggers.
+
+@cindex m68kjaguar
+@cindex Jaguar programs, linking
+The emulation @code{m68kjaguar} (@option{-m m68kjaguar}) links a Jaguar
+program: 68000 objects, including those from @command{rmac}, and the
+GPU and DSP objects.  Both @command{jrisc-elf-ld} and the linker of the
+@code{m68k-jaguar-elf} configuration have it, and the
+@code{m68k-jaguar-elf} compiler links with it.  Its linker script
+serves programs loaded into RAM and cartridges alike; these symbols,
+set with @option{--defsym}, choose the addresses:
+
+@table @code
+@item __jag_text_start
+Where the program starts: @code{0x4000} by default, @code{0x800000} for
+a cartridge.
+@item __jag_data_start
+Where @code{.data} runs, if not straight after the rest of the program,
+where it is loaded.  A cartridge must set this to an address in RAM.
+@item __jag_ram_end
+The end of RAM, @code{0x200000} by default.
+@item __stack
+The initial 68000 stack pointer, which startup code loads: the end of
+RAM by default.
+@item __jag_stack_size
+The room kept free below @code{__stack} for the 68000's stack,
+@code{0x1000} bytes by default.  The link fails if the program and this
+room do not fit in RAM.
+@end table
+
+Everything that is loaded is contiguous, in this order, so that
+@command{objcopy -O binary} gives the program's file: input sections
+@code{.jaguar.header} (a cartridge header, for example), the 68000 code
+and read-only data, the GPU and DSP images and overlays, and
+@code{.data}, which includes the GPU and DSP programs' data and their
+overlay stubs.  The images and the overlays are in output sections of
+their own, named as in the GPU and DSP objects, whose addresses are
+those where they run, in local RAM, and whose load addresses are in the
+program; the emulation adds them to the linker script, which leaves
+room for them at @code{__jag_cores_load}.  The output thus describes
+the program as it runs, for GDB.  Then come @code{.bss}, with the GPU and DSP programs'
+@code{.bss}, and their main RAM stacks.  The 68000 startup code copies
+@code{.data} from @code{__data_load} to @code{__data_start} (up to
+@code{__data_end}) when the two differ, and clears @code{.bss} from
+@code{__bss_start} to @code{__bss_end}.  To start a GPU program, it
+copies @code{__gpu_image_start} to @code{__gpu_image_end} to
+@code{__gpu_image_dest} and writes @code{__gpu_entry} to the GPU's
+program counter.
+
+@cindex Jaguar RISC options
+@table @option
+@kindex --auto-overlay
+@item --auto-overlay
+@itemx --auto-overlay=@var{file}
+Put code in overlays if it does not fit in local RAM.  This is the
+default with the default linker script; with a script of your own,
+which must define the symbols @code{__lbss_end} and
+@code{__ovly_load_start} for it, this option turns it on.  With
+@var{file}, the generated linker script is written to @var{file},
+which can then be edited and used with @option{-T} and
+@option{--no-auto-overlay}.
+
+@kindex --no-auto-overlay
+@item --no-auto-overlay
+Never put code in overlays automatically.
+
+@kindex --num-regions
+@item --num-regions=@var{n}
+Divide the space for overlays into @var{n} regions (1 by default, at
+most 255).  With more regions each is smaller, but an overlay can stay
+in local RAM while overlays in other regions are loaded.
+
+@kindex --reserved-space
+@item --reserved-space=@var{bytes}
+Leave @var{bytes} of local RAM unused by code and overlays, for example
+for data that the program puts there itself.
+
+@kindex --local-stack-size
+@item --local-stack-size=@var{bytes}
+Keep @var{bytes} of local RAM at its end for the stack (512 for the
+GPU, 1024 for the DSP, by default).  The default linker script checks
+that code and local data leave this much free.
+
+@kindex --jaguar-object
+@item --jaguar-object
+Write the program as a relocatable 68000 object, as described above.
+Undefined symbols are not errors with this option.  It cannot be used
+with @option{-r}, @option{-shared} or @option{-pie}.
+
+@kindex --jaguar-prefix
+@item --jaguar-prefix=@var{prefix}
+With @option{--jaguar-object}, rename global symbols with @var{prefix}
+instead of @code{gpu_} or @code{dsp_}, for example to link several GPU
+programs that the 68000 loads in turn.  The symbols for the image and
+the entry point become @code{__@var{prefix}image_start} and so on.
+
+@kindex --dram-stack-size
+@item --dram-stack-size=@var{bytes}
+With @option{--jaguar-object}, make the main RAM stack @var{bytes} long
+(8192 by default).
+
+@kindex --overlay-stubs
+@item --overlay-stubs=main
+@itemx --overlay-stubs=local
+Put the stubs through which code calls functions in overlays in main RAM
+(the default, when the linker script has an output section
+@code{.ovl.stubs}, as the default scripts do), or in local RAM: the
+stubs for calls from an overlay at the end of that overlay, the others
+after the overlay manager.  Stubs in main RAM leave local RAM for code,
+but the processor executes them there, which is slow and which some
+emulators do not support for the DSP; stubs in local RAM take 16 bytes
+each.
 @end table
 
 @ifclear GENERIC

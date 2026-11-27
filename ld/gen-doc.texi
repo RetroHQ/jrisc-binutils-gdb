@@ -23,6 +23,7 @@
 @set POWERPC64
 @set Renesas
 @set S/390
+@set JRISC
 @set SPU
 @set TICOFF
 @set WIN32

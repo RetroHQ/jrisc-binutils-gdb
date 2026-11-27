@@ -69,6 +69,13 @@ START_RELOC_NUMBERS (elf_m68k_reloc_type)
   RELOC_NUMBER (R_68K_TLS_DTPMOD32, 40)
   RELOC_NUMBER (R_68K_TLS_DTPREL32, 41)
   RELOC_NUMBER (R_68K_TLS_TPREL32, 42)
+
+  /* rmac's relocations for Atari Jaguar GPU and DSP code: a 32-bit value
+     stored with its two 16-bit halves exchanged, as the JRISC MOVEI
+     instruction holds its constant.  The addend in the RELA entry is
+     exchanged the same way.  */
+  RELOC_NUMBER (R_68K_32_SWAPPED, 43)
+  RELOC_NUMBER (R_68K_PC32_SWAPPED, 44)
 END_RELOC_NUMBERS (R_68K_max)
 
 /* We use the top 24 bits to encode information about the

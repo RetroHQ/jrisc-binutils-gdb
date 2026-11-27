@@ -5,6 +5,11 @@ sim_init
 # The GPU (TOM) and the DSP (JERRY).
 set all_machs "gpu dsp"
 
+# Linker scripts named by tests are looked for where ld runs.
+foreach script [glob -nocomplain $srcdir/$subdir/*.ld] {
+    file copy -force $script [pwd]
+}
+
 # Assembly tests, and C tests if a jrisc C compiler is available (they
 # are reported as untested otherwise).
 foreach src [lsort [glob -nocomplain $srcdir/$subdir/*.s $srcdir/$subdir/*.c]] {
@@ -12,5 +17,70 @@ foreach src [lsort [glob -nocomplain $srcdir/$subdir/*.s $srcdir/$subdir/*.c]] {
     if ![runtest_file_p $runtests $src] {
 	continue
     }
+    # Jaguar programs are built below.
+    if [string match "jaguar*" [file tail $src]] {
+	continue
+    }
     run_sim_test $src $all_machs
+}
+
+# Jaguar programs: each core's program linked with --jaguar-object, then
+# with -m m68kjaguar as a program loaded into RAM and as a cartridge,
+# and run with --jaguar-core.
+proc run_jaguar_test { src mach layout ldflags } {
+    global srcdir subdir objdir global_as_works
+
+    set name "[file rootname [file tail $src]]-$mach-$layout"
+    set testname "$mach [file tail $src] ($layout)"
+    if { $global_as_works == 0 } {
+	untested $testname
+	return
+    }
+    if { $mach == "dsp" } {
+	set asflags "-mdsp"
+	set coreflags "-m elf32jrisc_dsp"
+    } else {
+	set asflags ""
+	set coreflags ""
+    }
+    set out [target_assemble $src $objdir/$name.o "$asflags -I$srcdir/$subdir"]
+    if ![string match "" $out] {
+	verbose -log $out 3
+	fail "$testname (assembling)"
+	return
+    }
+    set out [target_link $objdir/$name.o $objdir/$name-core.o \
+		 "$coreflags --jaguar-object"]
+    if ![string match "" $out] {
+	verbose -log $out 3
+	fail "$testname (linking the core's program)"
+	return
+    }
+    set out [target_link $objdir/$name-core.o $objdir/$name.x \
+		 "-m m68kjaguar -e 0 $ldflags"]
+    if ![string match "" $out] {
+	verbose -log $out 3
+	fail "$testname (linking the Jaguar program)"
+	return
+    }
+    set result [sim_run $objdir/$name.x "--jaguar-core=$mach" "" "" ""]
+    if { [lindex $result 0] == 0
+	 && [string match "pass\n" [lindex $result 1]] } {
+	pass $testname
+    } else {
+	verbose -log "status: [lindex $result 0]" 3
+	verbose -log "output: [lindex $result 1]" 3
+	fail "$testname (execution)"
+    }
+}
+
+foreach src [lsort [glob -nocomplain $srcdir/$subdir/jaguar*.s]] {
+    if ![runtest_file_p $runtests $src] {
+	continue
+    }
+    foreach mach $all_machs {
+	run_jaguar_test $src $mach "RAM" ""
+	run_jaguar_test $src $mach "cartridge" \
+	    "--defsym __jag_text_start=0x800000 --defsym __jag_data_start=0x4000"
+    }
 }

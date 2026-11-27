@@ -23,6 +23,61 @@ if { ! [istarget jrisc-*-*] } {
 }
 
 foreach test [lsort [glob -nocomplain $srcdir/$subdir/*.d]] {
+    # The rmac-* and jaguar-* dumps belong to the link tests below.
+    if { [string match "rmac-*" [file tail $test]]
+	 || [string match "jaguar-*" [file tail $test]] } {
+	continue
+    }
     verbose [file rootname $test]
     run_dump_test [file rootname $test]
 }
+
+# 68000 objects from rmac with MOVEI constants for the GPU: the
+# R_68K_32_SWAPPED and R_68K_PC32_SWAPPED relocations.  Only the jrisc
+# assembler is built, so the objects are kept compressed.
+set rmac_tests {
+    {"rmac R_68K_32_SWAPPED"
+     "-m m68kelf -e 0 -Ttext=0x80000 -Tdata=0x90000" ""
+     "" {rmac-ext.o.bz2 rmac-movei.o.bz2}
+     {{objdump "-s -j .text" rmac-1.d}} "rmac-1"}
+    {"rmac R_68K_32_SWAPPED, relocatable link"
+     "-m m68kelf -r" ""
+     "" {rmac-ext.o.bz2 rmac-movei.o.bz2}
+     {{readelf -r rmac-2.d}} "rmac-2.o"}
+    {"rmac R_68K_PC32_SWAPPED"
+     "-m m68kelf -e 0 -Ttext=0x80000 -Tdata=0x90000" ""
+     "" {rmac-ext.o.bz2 rmac-pcrel.o.bz2}
+     {{objdump "-s -j .text" rmac-3.d}} "rmac-3"}
+}
+
+run_ld_link_tests $rmac_tests
+
+# Jaguar programs: a GPU program written as a 68000 object, linked with
+# the 68000 data of rmac-ext.o as a program loaded into RAM and as a
+# cartridge.
+set jaguar_tests {
+    {"jaguar GPU program as a 68000 object"
+     "--jaguar-object" "" "" {jagobj-1.s} {} "jaguar-gpu.o"}
+    {"jaguar program in RAM"
+     "-m m68kjaguar -e 0 --defsym frame_count=0x1234 tmpdir/jaguar-gpu.o" ""
+     "" {rmac-ext.o.bz2}
+     {{objdump "-s -j .jaguar.image.gpu_ -j .data" jaguar-1.d}
+      {nm -n jaguar-2.d}} "jaguar-1"}
+    {"jaguar cartridge"
+     "-m m68kjaguar -e 0 --defsym frame_count=0x1234 --defsym __jag_text_start=0x800000 --defsym __jag_data_start=0x4000 tmpdir/jaguar-gpu.o" ""
+     "" {}
+     {{objdump -h jaguar-3.d}} "jaguar-3"}
+    {"jaguar GPU program with overlays as a 68000 object"
+     "--jaguar-object" "" "" {auto-1.s} {} "jaguar-ovl.o"}
+    {"jaguar program with overlays"
+     "-m m68kjaguar -e 0 tmpdir/jaguar-ovl.o" "" "" {}
+     {{objdump -h jaguar-5.d} {objdump "-s -j .data" jaguar-6.d}} "jaguar-5"}
+    {"jaguar program and 68000 stack too big for RAM"
+     "-m m68kjaguar -e 0 --defsym frame_count=0 --defsym __jag_stack_size=0x1fc000 tmpdir/jaguar-gpu.o" ""
+     "" {} {{ld jaguar-7.l}} "jaguar-7"}
+    {"jaguar relocatable link"
+     "-m m68kjaguar -r tmpdir/jaguar-gpu.o" "" "" {rmac-ext.o.bz2}
+     {{readelf "-hSW" jaguar-4.d}} "jaguar-4.o"}
+}
+
+run_ld_link_tests $jaguar_tests

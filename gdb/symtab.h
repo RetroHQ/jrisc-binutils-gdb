@@ -2489,6 +2489,14 @@ completion_skip_symbol (complete_symbol_mode mode, Symbol *sym)
 
 bool matching_obj_sections (struct obj_section *, struct obj_section *);
 
+/* Whether CUST, of OBJFILE, has a function in SECTION that contains
+   PC.  Used to tell apart code in overlays, which share addresses.  */
+
+extern bool compunit_has_function_at (compunit_symtab *cust,
+				      struct objfile *objfile,
+				      struct obj_section *section,
+				      CORE_ADDR pc);
+
 /* Find line number LINE in any symtab whose name is the same as
    SYMTAB.
 
